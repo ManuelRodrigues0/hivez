@@ -10,6 +10,7 @@ node_modules/
 *.log
 
 # Generated output and local audit/browser sessions
+artifacts/
 dist/
 dist-ssr/
 functions/lib/
