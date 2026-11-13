@@ -96,7 +96,8 @@ export default function Feed({ category, hashtag, onCommentClick }: FeedProps) {
         setPosts(ranked);
         postsRef.current = ranked;
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        console.error("Failed to load Hivez feed:", error);
         if (active)
           setFeedError("Your feed couldn't be loaded. Please try again.");
       })

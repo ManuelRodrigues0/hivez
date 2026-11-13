@@ -92,6 +92,12 @@ interface EngagementEvent {
   createdAt?: { toDate?: () => Date };
 }
 
+interface InteractionBundle {
+  ownEvents: EngagementEvent[];
+  ownEventsByPost: Map<string, EngagementEvent[]>;
+  networkEventsByPost: Map<string, EngagementEvent[]>;
+}
+
 export interface FeedContextBundle {
   uid?: string;
   location?: LocationSnapshot | null;
@@ -120,10 +126,26 @@ export async function loadFeedBundle(
   const [recent, followingIds, interactions, activities, communities] =
     await Promise.all([
       getAccessiblePosts({viewerId:context.uid,category:context.category}),
-      loadFollowingIds(context.uid),
-      loadRecentInteractions(context.uid),
-      loadVolunteerActivityCounts(),
-      loadIssueCommunityByPost(),
+      loadOptionalContext(
+        "following",
+        () => loadFollowingIds(context.uid),
+        new Set<string>(),
+      ),
+      loadOptionalContext(
+        "interactions",
+        () => loadRecentInteractions(context.uid),
+        emptyInteractions(),
+      ),
+      loadOptionalContext(
+        "volunteer activity",
+        loadVolunteerActivityCounts,
+        new Map<string, number>(),
+      ),
+      loadOptionalContext(
+        "issue communities",
+        loadIssueCommunityByPost,
+        new Map<string, DocumentData>(),
+      ),
     ]);
 
   const bundle: FeedContextBundle = {
@@ -301,15 +323,11 @@ async function loadFollowingIds(uid?: string) {
   return ids;
 }
 
-async function loadRecentInteractions(uid?: string) {
+async function loadRecentInteractions(uid?: string): Promise<InteractionBundle> {
   const ownEvents: EngagementEvent[] = [];
   const networkEvents: EngagementEvent[] = [];
   if (!uid) {
-    return {
-      ownEvents,
-      ownEventsByPost: new Map<string, EngagementEvent[]>(),
-      networkEventsByPost: new Map<string, EngagementEvent[]>(),
-    };
+    return emptyInteractions();
   }
 
   const followingIds = await loadFollowingIds(uid);
@@ -331,6 +349,30 @@ async function loadRecentInteractions(uid?: string) {
     ownEventsByPost: groupByPost(ownEvents),
     networkEventsByPost: groupByPost(networkEvents),
   };
+}
+
+function emptyInteractions(): InteractionBundle {
+  return {
+    ownEvents: [],
+    ownEventsByPost: new Map<string, EngagementEvent[]>(),
+    networkEventsByPost: new Map<string, EngagementEvent[]>(),
+  };
+}
+
+async function loadOptionalContext<T>(
+  name: string,
+  load: () => Promise<T>,
+  fallback: T,
+): Promise<T> {
+  try {
+    return await load();
+  } catch (error) {
+    console.warn(
+      `Feed ranking context unavailable (${name}); using defaults.`,
+      error,
+    );
+    return fallback;
+  }
 }
 
 async function loadVolunteerActivityCounts() {
