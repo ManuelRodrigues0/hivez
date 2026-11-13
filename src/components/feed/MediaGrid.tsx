@@ -106,7 +106,7 @@ function MediaItem({
           Sensitive content hidden
         </p>
         <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-          Change this in Settings - Privacy
+          Change this in Settings → Content preferences
         </p>
       </div>
     );

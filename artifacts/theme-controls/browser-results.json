@@ -1,0 +1,43 @@
+{
+  "origin": "http://localhost:5173",
+  "results": [
+    {
+      "name": "Batman has a new short tap wingbeat while its arrival and loader stay unchanged",
+      "status": "passed"
+    },
+    {
+      "name": "New Hivez connection loader animates in both lighting modes without the old video",
+      "status": "passed"
+    },
+    {
+      "name": "Tap and arrival switches are independent, and ordinary social controls still work",
+      "status": "passed"
+    },
+    {
+      "name": "Loader switch removes decoration while keeping a usable loading status",
+      "status": "passed"
+    },
+    {
+      "name": "Artwork and interface accent switches preserve the page content and palette",
+      "status": "passed"
+    },
+    {
+      "name": "Colour transition can be disabled independently of changing mode",
+      "status": "passed"
+    },
+    {
+      "name": "Master pause and individual choices survive reload and a theme change",
+      "status": "passed"
+    },
+    {
+      "name": "Mobile controls, keyboard toggles and reduced motion remain usable",
+      "status": "passed"
+    }
+  ],
+  "evidence": {
+    "errors": [],
+    "console": [],
+    "blocked": [],
+    "failed": []
+  }
+}

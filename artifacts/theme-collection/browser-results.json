@@ -1,0 +1,68 @@
+{
+  "origin": "http://localhost:5173",
+  "project": "demo-hivez-design",
+  "results": [
+    {
+      "name": "All 26 palettes meet AA normal-text contrast for body, secondary text, accents and buttons",
+      "status": "passed"
+    },
+    {
+      "name": "Gallery filters, previews and cancel keep the active theme unchanged",
+      "status": "passed"
+    },
+    {
+      "name": "All 13 editions apply from the gallery and both colour modes resolve across the app",
+      "status": "passed"
+    },
+    {
+      "name": "Edition and dark mode survive a real page reload and client navigation",
+      "status": "passed"
+    },
+    {
+      "name": "Theme colours render on actual posts, profile, messages and the posting composer",
+      "status": "passed"
+    },
+    {
+      "name": "System mode follows light/dark device changes while keeping the edition",
+      "status": "passed"
+    },
+    {
+      "name": "Themed post controls and text composer remain interactive",
+      "status": "passed"
+    },
+    {
+      "name": "Mobile gallery, preview dock and large text have no horizontal overflow",
+      "status": "passed"
+    },
+    {
+      "name": "Keyboard selects and applies themes; reduced motion disables preview animation",
+      "status": "passed"
+    },
+    {
+      "name": "High contrast keeps the selected edition and strengthens muted text and borders",
+      "status": "passed"
+    },
+    {
+      "name": "Theme switching fallback uses the edition palette and native transitions finish",
+      "status": "passed"
+    }
+  ],
+  "evidence": {
+    "errors": [],
+    "console": [],
+    "failed": [
+      {
+        "url": "http://localhost:5173/assets/hivez-ultra-bee.webm",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "url": "http://localhost:5173/assets/hivez-ultra-bee.webm",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "url": "http://localhost:5173/assets/hivez-ultra-bee.webm",
+        "reason": "net::ERR_ABORTED"
+      }
+    ]
+  }
+}

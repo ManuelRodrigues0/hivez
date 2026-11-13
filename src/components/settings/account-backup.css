@@ -1,0 +1,268 @@
+.account-backup {
+  color: var(--st-text);
+  border: 1px solid var(--st-line);
+  border-radius: 14px;
+  background: var(--st-panel);
+  overflow: hidden;
+}
+.backup-intro {
+  padding: 28px 26px 21px;
+  border-bottom: 1px solid var(--st-line);
+}
+.backup-intro > span,
+.backup-review-heading span {
+  font-size: 0.59rem;
+  letter-spacing: 0.13em;
+  font-weight: 700;
+  color: var(--st-accent);
+}
+.backup-intro h2 {
+  font-family: "Hivez Bricolage", sans-serif;
+  font-size: clamp(1.65rem, 3vw, 2.2rem);
+  letter-spacing: -0.055em;
+  line-height: 1.1;
+  margin: 12px 0;
+}
+.backup-intro p,
+.backup-actions p,
+.backup-review p,
+.backup-feedback p {
+  font-size: 0.75rem;
+  color: var(--st-muted);
+  line-height: 1.8;
+}
+.backup-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.backup-actions > div {
+  padding: 27px 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.backup-actions > div + div {
+  border-left: 1px solid var(--st-line);
+}
+.backup-actions svg {
+  color: var(--st-accent);
+  margin-bottom: 18px;
+}
+.backup-actions h3 {
+  font-size: 0.94rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  margin-bottom: 7px;
+}
+.backup-actions p {
+  margin-bottom: 21px;
+  flex: 1;
+}
+.backup-footnote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.65rem;
+  color: var(--st-muted);
+  padding: 13px 26px;
+  border-block: 1px solid var(--st-line);
+  background: var(--st-soft);
+}
+.backup-progress {
+  padding: 18px 26px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  color: var(--st-accent);
+  font-size: 0.75rem;
+}
+.backup-progress small {
+  flex-basis: 100%;
+  color: var(--st-muted);
+}
+.backup-review {
+  margin: 24px;
+  border: 1px solid var(--st-line);
+  border-radius: 11px;
+  padding: 24px;
+  background: var(--st-bg);
+}
+.backup-review-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.backup-review-heading h3 {
+  font-family: "Hivez Bricolage", sans-serif;
+  font-size: 1.5rem;
+  letter-spacing: -0.04em;
+  margin: 7px 0;
+}
+.backup-review-heading > button {
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.backup-review-heading p {
+  overflow-wrap: anywhere;
+  font-size: 0.65rem;
+}
+.backup-counts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  border-block: 1px solid var(--st-line);
+  padding: 18px 0;
+  margin: 20px 0;
+}
+.backup-counts dt {
+  font-size: 0.6rem;
+  color: var(--st-muted);
+}
+.backup-counts dd {
+  font-size: 1.5rem;
+  line-height: 1.4;
+  font-family: "Hivez Bricolage", sans-serif;
+}
+.backup-review fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.backup-review legend {
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.backup-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 13px 0;
+  cursor: pointer;
+}
+.backup-choice input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  accent-color: var(--st-accent);
+}
+.backup-choice strong,
+.backup-choice small {
+  display: block;
+}
+.backup-choice strong {
+  font-size: 0.76rem;
+  font-weight: 550;
+}
+.backup-choice small {
+  font-size: 0.65rem;
+  color: var(--st-muted);
+  line-height: 1.8;
+  margin-top: 4px;
+}
+.backup-restore-note {
+  margin-top: 14px;
+  padding: 15px;
+  border-left: 2px solid var(--st-accent);
+  background: var(--st-soft);
+}
+.backup-restore-note p + p {
+  margin-top: 8px;
+}
+.backup-review-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+  flex-wrap: wrap;
+}
+.backup-feedback {
+  display: flex;
+  gap: 13px;
+  margin: 24px;
+  padding: 20px;
+  border: 1px solid var(--st-line);
+  border-radius: 10px;
+  background: var(--st-soft);
+}
+.backup-feedback > svg {
+  flex-shrink: 0;
+  color: var(--st-accent);
+}
+.backup-feedback h3,
+.backup-feedback strong {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.backup-feedback.error {
+  display: block;
+  border-color: var(--hivez-danger, #bc3f45);
+}
+.backup-feedback details,
+.backup-review details {
+  font-size: 0.75rem;
+  line-height: 1.7;
+  margin-top: 12px;
+}
+.backup-feedback summary,
+.backup-review summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.backup-feedback ul {
+  list-style: disc;
+  padding-left: 18px;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.backup-privacy-note {
+  padding: 0 26px 21px;
+  font-size: 0.65rem;
+  line-height: 1.8;
+  color: var(--st-muted);
+  margin-top: 19px;
+}
+.account-backup :is(button, input, summary):focus-visible {
+  outline: 2px solid var(--st-accent);
+  outline-offset: 4px;
+}
+@media (max-width: 600px) {
+  .backup-actions {
+    grid-template-columns: 1fr;
+  }
+  .backup-actions > div + div {
+    border-left: 0;
+    border-top: 1px solid var(--st-line);
+  }
+  .backup-actions > div,
+  .backup-intro {
+    padding: 23px 20px;
+  }
+  .backup-footnote {
+    padding-inline: 20px;
+    line-height: 1.8;
+  }
+  .backup-review {
+    padding: 18px;
+    margin: 15px;
+  }
+  .backup-counts {
+    grid-template-columns: repeat(2, 1fr);
+    row-gap: 14px;
+  }
+  .backup-feedback {
+    margin: 15px;
+  }
+  .backup-review-actions .settings-button {
+    flex: 1;
+  }
+  .backup-progress {
+    padding-inline: 20px;
+  }
+}

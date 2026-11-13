@@ -19,6 +19,7 @@ import {
 } from "firebase/firestore";
 
 import { auth, db } from "../firebase/firebase";
+import { prepareOwnPostAudience } from "@/services/accessiblePosts";
 import type { LiveProfile } from "@/services/profileCache";
 
 type AuthContextType = {
@@ -57,7 +58,7 @@ export function AuthProvider({
   const authGenerationRef = useRef(0);
   const profileUnsubRef = useRef<(() => void) | null>(null);
 
-  const applyProfileDoc = useCallback((uid: string, data: Record<string, any> | undefined) => {
+  const applyProfileDoc = useCallback((uid: string, data: Record<string, unknown> | undefined) => {
     if (data) {
       setProfile({ uid, ...data } as LiveProfile);
       setProfileCompleted(Boolean(data.profileCompleted));
@@ -100,6 +101,9 @@ export function AuthProvider({
           if (generation !== authGenerationRef.current) return;
 
           applyProfileDoc(firebaseUser.uid, snap.data() ?? undefined);
+          void prepareOwnPostAudience(firebaseUser.uid).catch(() => {
+            console.warn("Legacy post audiences could not be prepared; existing explicit audiences are unchanged.");
+          });
 
           // Keep the signed-in user's profile reactive for the whole session:
           // profile edits (name, avatar, bio, verification, completion flag)
@@ -145,6 +149,8 @@ export function AuthProvider({
   );
 }
 
+// Context and its accessor deliberately share a module.
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   return useContext(AuthContext);
 }

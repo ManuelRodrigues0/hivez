@@ -232,7 +232,7 @@ export default function PostSendSheet({ post, open, onClose }: Props) {
         <div className="flex items-center justify-between border-b border-[#1c1d1a]/10 px-4 py-3.5 dark:border-neutral-800">
           <div>
             <h2 className="text-xs font-black uppercase tracking-wider text-[#1c1d1a] dark:text-white">Send Post</h2>
-            <p className="text-[11px] font-medium text-[#1c1d1a]/55 dark:text-neutral-400">Share privately through Direct Messages</p>
+            <p className="text-[11px] font-medium text-[#1c1d1a]/55 dark:text-neutral-400">Only people who can view this post can receive it.</p>
           </div>
           <button
             type="button"

@@ -9,6 +9,8 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ThemeProvider, useTheme } from "../src/context/ThemeContext";
+import { preferenceAffinity } from "../src/services/contentPreferences";
+import { normalizePrivacy } from "../src/services/privacy";
 import Settings, {
   SettingsLayout,
   AccountSettings,
@@ -52,6 +54,20 @@ vi.mock("../src/firebase/firebase", () => ({
 vi.mock("../src/services/auth", () => ({ logout: mocks.logout }));
 vi.mock("../src/services/pushNotifications", () => ({
   enablePushNotifications: mocks.push,
+  disablePushNotifications: vi.fn(async () => {}),
+  browserPushEnabled: vi.fn(async () => false),
+  pushAvailability: () => ({
+    supported: true,
+    configured: true,
+    permission: "default",
+  }),
+}));
+vi.mock("../src/services/signInHistory", () => ({
+  browserDetails: () => ({ browser: "Chrome", platform: "Windows" }),
+  listenSignIns: (_uid: string, next: (records: unknown[]) => void) => {
+    next([]);
+    return () => {};
+  },
 }));
 vi.mock("sonner", () => ({
   toast: { success: mocks.success, error: mocks.error },
@@ -71,7 +87,8 @@ vi.mock("firebase/firestore", async (original) => ({
 vi.mock("firebase/auth", async (original) => ({
   ...(await original<typeof import("firebase/auth")>()),
   reauthenticateWithCredential: mocks.reauth,
-  updateEmail: mocks.email,
+  verifyBeforeUpdateEmail: mocks.email,
+  reload: vi.fn(async () => {}),
   updatePassword: mocks.password,
 }));
 
@@ -152,9 +169,7 @@ describe("Settings workspace", () => {
     fireEvent.change(input, { target: { value: "not-a-setting" } });
     expect(screen.getByText("No settings found")).toBeTruthy();
     fireEvent.keyDown(input, { key: "Escape" });
-    expect(
-      screen.getByRole("heading", { name: "Your hive. Your way." }),
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Settings" })).toBeTruthy();
   });
   it("supports the search shortcut and mobile section navigation", () => {
     mount();
@@ -193,7 +208,271 @@ describe("Settings workspace", () => {
   });
 });
 
+describe("Operational settings", () => {
+  it("starts with a compact overview instead of the decorative welcome banner", () => {
+    mount();
+    expect(
+      screen.getByRole("heading", { name: "Settings", level: 1 }),
+    ).toBeTruthy();
+    expect(document.querySelector(".settings-welcome")).toBeNull();
+    expect(document.querySelector(".settings-bee-scene")).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Edit profile", exact: true }),
+    ).toBeTruthy();
+  });
+  it("turns off new in-app notifications while keeping individual choices", async () => {
+    mount("/settings/notifications");
+    fireEvent.click(
+      screen.getByRole("switch", { name: "In-app notifications", exact: true }),
+    );
+    await waitFor(() =>
+      expect(mocks.write).toHaveBeenCalledWith(
+        "users/isolated-test",
+        { notificationPreferences: { enabled: false } },
+        { merge: true },
+      ),
+    );
+    expect(
+      (
+        screen.getByRole("switch", {
+          name: "Likes",
+          exact: true,
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(
+      screen
+        .getByRole("switch", { name: "Likes", exact: true })
+        .getAttribute("aria-checked"),
+    ).toBe("false");
+  });
+  it("saves an actual saved-location preference and clears legacy private flags", async () => {
+    mocks.profile.privateAccount = true;
+    mount("/settings/privacy");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Public", exact: true }),
+    );
+    await waitFor(() =>
+      expect(mocks.write).toHaveBeenCalledWith(
+        "users/isolated-test",
+        expect.objectContaining({
+          isPrivate: false,
+          privateAccount: false,
+          accountPrivacy: "public",
+        }),
+        { merge: true },
+      ),
+    );
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Use saved location", exact: true }),
+    );
+    await waitFor(() =>
+      expect(mocks.write).toHaveBeenCalledWith(
+        "users/isolated-test",
+        expect.objectContaining({
+          privacy: expect.objectContaining({ locationSharing: true }),
+        }),
+        { merge: true },
+      ),
+    );
+    expect(normalizePrivacy({}).locationSharing).toBe(false);
+  });
+  it("applies accessibility controls independently of the Appearance page", () => {
+    mount("/settings/accessibility");
+    fireEvent.click(screen.getByRole("button", { name: "Large", exact: true }));
+    expect(document.documentElement.style.fontSize).toBe("18px");
+    fireEvent.click(
+      screen.getByRole("switch", { name: "High contrast", exact: true }),
+    );
+    expect(document.documentElement.classList.contains("high-contrast")).toBe(
+      true,
+    );
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Reduce motion", exact: true }),
+    );
+    expect(localStorage.getItem("hivez-reduced-motion")).toBe("true");
+  });
+  it("boosts matching topics and interests without inventing unsupported categories", () => {
+    expect(
+      preferenceAffinity(
+        { category: "roads", caption: "Pothole repair" },
+        { topics: ["Infrastructure"] },
+      ),
+    ).toBeGreaterThan(
+      preferenceAffinity(
+        { category: "lost-pets", caption: "Missing dog" },
+        { topics: ["Infrastructure"] },
+      ),
+    );
+    expect(
+      preferenceAffinity(
+        { caption: "Volunteers needed for a community cleanup" },
+        { interests: ["Volunteering"] },
+      ),
+    ).toBeGreaterThan(0);
+    expect(
+      preferenceAffinity(
+        { caption: "Something else" },
+        { topics: ["Not a configured topic"] },
+      ),
+    ).toBe(0);
+  });
+  it("does not retain passwords after cancelling a credential form", () => {
+    mount("/settings/account");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Change password", exact: true }),
+    );
+    fireEvent.change(screen.getByLabelText("Current password"), {
+      target: { value: "private-draft" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Cancel", exact: true }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Change password", exact: true }),
+    );
+    expect(
+      (screen.getByLabelText("Current password") as HTMLInputElement).value,
+    ).toBe("");
+  });
+});
+
 describe("Device preferences", () => {
+  it("persists each effect independently and keeps choices when the master switch is paused", () => {
+    const labels = [
+      "Tap signatures",
+      "Page arrivals",
+      "Themed loaders",
+      "Empty-state artwork",
+      "Interface accents",
+      "Colour transitions",
+    ];
+    const view = mount("/settings/appearance");
+    for (const name of labels) {
+      const toggle = screen.getByRole("switch", { name, exact: true });
+      expect(toggle.getAttribute("aria-checked")).toBe("true");
+      fireEvent.click(toggle);
+    }
+    const saved = localStorage.getItem("hivez-theme-effects");
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Theme details", exact: true }),
+    );
+    for (const name of labels)
+      expect(
+        (screen.getByRole("switch", { name, exact: true }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(true);
+    expect(localStorage.getItem("hivez-theme-effects")).toBe(saved);
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Theme details", exact: true }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Preview Batman", exact: true }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Apply Batman theme", exact: true }),
+    );
+    view.unmount();
+    mount("/settings/appearance");
+    for (const name of labels)
+      expect(
+        screen
+          .getByRole("switch", { name, exact: true })
+          .getAttribute("aria-checked"),
+      ).toBe("false");
+    expect(document.documentElement.dataset.themeAccents).toBe("false");
+    expect(localStorage.getItem("hivez-theme-effects")).toBe(saved);
+  });
+  it.each(["{broken", "[]", '{"loaders":false,"taps":"false","unknown":true}'])(
+    "recovers usable effect preferences from saved data: %s",
+    (raw) => {
+      localStorage.setItem("hivez-theme-effects", raw);
+      mount("/settings/appearance");
+      expect(
+        screen
+          .getByRole("switch", { name: "Tap signatures", exact: true })
+          .getAttribute("aria-checked"),
+      ).toBe("true");
+      expect(
+        screen
+          .getByRole("switch", { name: "Themed loaders", exact: true })
+          .getAttribute("aria-checked"),
+      ).toBe(raw.includes('"loaders":false') ? "false" : "true");
+      expect(
+        JSON.parse(localStorage.getItem("hivez-theme-effects") || "{}"),
+      ).not.toHaveProperty("unknown");
+    },
+  );
+  it("persists Minecraft lighting and the signature-details preference", () => {
+    const view = mount("/settings/appearance");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Preview Minecraft", exact: true }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Apply Minecraft theme",
+        exact: true,
+      }),
+    );
+    expect(localStorage.getItem("hivez-appearance-theme")).toBe("minecraft");
+    expect(
+      document.documentElement.style.getPropertyValue("--edition-bg"),
+    ).toBe("#edf2e6");
+    fireEvent.click(screen.getByRole("button", { name: /Dark A softer glow/ }));
+    expect(
+      document.documentElement.style.getPropertyValue("--edition-bg"),
+    ).toBe("#111c16");
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Theme details", exact: true }),
+    );
+    expect(localStorage.getItem("hivez-theme-details")).toBe("false");
+    expect(document.documentElement.dataset.themeDetails).toBe("false");
+    view.unmount();
+    mount("/settings/appearance");
+    expect(document.documentElement.dataset.hivezTheme).toBe("minecraft");
+    expect(
+      screen
+        .getByRole("switch", { name: "Theme details", exact: true })
+        .getAttribute("aria-checked"),
+    ).toBe("false");
+  });
+  it("previews without applying, then persists an edition independently of public palettes", () => {
+    localStorage.setItem("hivez-public-theme", "forest");
+    const view = mount("/settings/appearance");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Preview Hello Kitty", exact: true }),
+    );
+    expect(localStorage.getItem("hivez-appearance-theme")).toBe("hivez");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Cancel theme preview", exact: true }),
+    );
+    expect(localStorage.getItem("hivez-appearance-theme")).toBe("hivez");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Preview Hello Kitty", exact: true }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Apply Hello Kitty theme",
+        exact: true,
+      }),
+    );
+    expect(localStorage.getItem("hivez-appearance-theme")).toBe("hello-kitty");
+    expect(localStorage.getItem("hivez-public-theme")).toBe("forest");
+    fireEvent.click(screen.getByRole("button", { name: /Dark A softer glow/ }));
+    view.unmount();
+    mount("/settings/appearance");
+    expect(document.documentElement.dataset.hivezTheme).toBe("hello-kitty");
+    expect(
+      document.documentElement.style.getPropertyValue("--edition-bg"),
+    ).toBe("#22131e");
+    expect(localStorage.getItem("hivez-theme")).toBe("dark");
+  });
+  it("recovers an unknown saved edition to Hivez original", () => {
+    localStorage.setItem("hivez-appearance-theme", "old-or-corrupt-edition");
+    mount("/settings/appearance");
+    expect(localStorage.getItem("hivez-appearance-theme")).toBe("hivez");
+    expect(document.documentElement.dataset.hivezTheme).toBe("hivez");
+  });
   it("persists light/dark/system choices through remounting", () => {
     const view = mount("/settings/appearance");
     fireEvent.click(
@@ -389,7 +668,9 @@ describe("Isolated persistence and recovery", () => {
     fireEvent.change(screen.getByLabelText("Current password"), {
       target: { value: "local-fixture-only" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Update email" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Send verification email" }),
+    );
     await waitFor(() =>
       expect(mocks.email).toHaveBeenCalledWith(
         mocks.user,
@@ -401,7 +682,7 @@ describe("Isolated persistence and recovery", () => {
     );
     expect(screen.queryByLabelText("New email address")).toBeNull();
     expect(screen.getByRole("status").textContent).toBe(
-      "Email updated successfully.",
+      "Verification sent to updated@example.invalid. Your email changes after you verify that address.",
     );
   });
   it("rejects password mismatch without calling authentication services", () => {
@@ -428,10 +709,12 @@ describe("Isolated persistence and recovery", () => {
         .getByRole("button", { name: "Selected" })
         .getAttribute("aria-pressed"),
     ).toBe("true");
-    expect(screen.getAllByText("Soon")).toHaveLength(2);
+    expect(screen.queryByText("Soon")).toBeNull();
+    expect(screen.queryByText(/Hindi/)).toBeNull();
+    expect(screen.queryByText(/Tamil/)).toBeNull();
     expect(mocks.write).not.toHaveBeenCalled();
   });
-  it("exports the existing profile and settings structure using isolated reads", async () => {
+  it("exports a versioned backup with the profile and account preferences using isolated reads", async () => {
     const download = vi
       .spyOn(HTMLAnchorElement.prototype, "click")
       .mockImplementation(() => {});
@@ -449,9 +732,12 @@ describe("Isolated persistence and recovery", () => {
     const payload = JSON.parse(
       await (createUrl.mock.calls[0][0] as Blob).text(),
     );
-    expect(payload.settings.privacy.account).toBe("public");
-    expect(payload.profile.displayName).toBe("Local Tester");
-    expect(payload).toEqual(
+    expect(payload.content.profile.privacy.account).toBe("public");
+    expect(payload.content.profile.displayName).toBe("Local Tester");
+    expect(payload.format).toBe("hivez-backup");
+    expect(payload.version).toBe(1);
+    expect(payload.integrity.digest).toMatch(/^[a-f0-9]{64}$/);
+    expect(payload.content).toEqual(
       expect.objectContaining({
         posts: [],
         comments: [],
@@ -459,6 +745,9 @@ describe("Isolated persistence and recovery", () => {
       }),
     );
     expect(download).toHaveBeenCalledOnce();
+    await waitFor(() => expect(revokeUrl).toHaveBeenCalledOnce(), {
+      timeout: 2000,
+    });
     expect(mocks.write).not.toHaveBeenCalled();
     download.mockRestore();
     createUrl.mockRestore();

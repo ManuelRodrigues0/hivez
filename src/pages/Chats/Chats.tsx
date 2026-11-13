@@ -8,7 +8,6 @@ import {
   doc,
   getDoc,
   getDocs,
-  increment,
   limit,
   onSnapshot,
   orderBy,
@@ -40,8 +39,9 @@ import { db } from "@/firebase/firebase";
 import { ULTRA_BEE_ID, ULTRA_BEE_PROFILE, ULTRA_BEE_TAGLINE, ULTRA_BEE_WELCOME, ultraBeeChatIdFor } from "@/constants/ultraBee";
 import { requestUltraBeeReply } from "@/services/ultraBee";
 import type { FeedPost } from "@/components/feed/Feed";
-import { canUserAccessPost, canMessageUser } from "@/services/privacy";
-import { isBlockedBetween } from "@/services/blocks";
+import { canMessageUser } from "@/services/privacy";
+import { sendTextViaDm } from "@/services/dmSharing";
+import { listenToAccessiblePost } from "@/services/postAccess";
 import { toast } from "sonner";
 import type { TimestampLike } from "@/types/timestamp";
 
@@ -135,6 +135,7 @@ export default function Chats() {
   const [ultraBeeError, setUltraBeeError] = useState<string | null>(null);
   const [ultraBeeRetryText, setUltraBeeRetryText] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const sendLock = useRef(false);
   const seededUltraChatsRef = useRef<Set<string>>(new Set());
 
   function localChatsKey(uid = user?.uid) {
@@ -443,6 +444,15 @@ export default function Chats() {
 
   async function startChat(person: ChatUser) {
     if (!user) return;
+    try {
+      if (person.uid !== ULTRA_BEE_ID && !(await canMessageUser(user.uid,person.uid))) {
+        toast.error("This account isn't accepting messages from you.");
+        return;
+      }
+    } catch {
+      toast.error("Couldn't check messaging access. Please try again.");
+      return;
+    }
     const currentMe =
       me || {
         uid: user.uid,
@@ -496,105 +506,40 @@ export default function Chats() {
 
   async function sendMessage() {
     const text = messageText.trim();
-    if (!text || !user || !selectedChat || sending) return;
-
-    const recipientId = selectedChat.participants.find((id) => id !== user.uid);
+    if (!text || !user || !selectedChat || sending || sendLock.current) return;
+    const recipientId = selectedChat.participants.find(id => id !== user.uid);
     if (!recipientId) return;
-
-    // Mirror the server-side noBlockBetween + message-privacy enforcement
-    // client-side so blocked/filtered users get an honest error instead of a
-    // silent Firestore failure.
-    if (recipientId !== ULTRA_BEE_ID) {
-      if (await isBlockedBetween(user.uid, recipientId)) {
-        toast.error("You can't message this account");
-        return;
-      }
-      if (!(await canMessageUser(user.uid, recipientId))) {
-        toast.error("This account doesn't accept your messages");
-        return;
-      }
-    }
-
+    sendLock.current = true;
     setSending(true);
-    setMessageText("");
-    const clientId = `client-${user.uid}-${Date.now()}`;
-    const optimisticMessage: MessageDoc = {
-      id: clientId,
-      clientId,
-      text,
-      senderId: user.uid,
-      messageType: "TEXT",
-      createdAt: localTimestamp(),
-      readBy: [user.uid],
-      reactions: {},
-    };
-    addLocalMessage(selectedChat.id, optimisticMessage);
-
-    setPendingMessages((current) => ({
-      ...current,
-      [selectedChat.id]: [...(current[selectedChat.id] || []), optimisticMessage],
-    }));
-
-    const optimisticChat: ChatDoc = {
-      ...selectedChat,
-      lastMessage: text,
-      lastMessageAt: optimisticMessage.createdAt,
-      lastMessageSenderId: user.uid,
-      unreadCounts: {
-        ...(selectedChat.unreadCounts || {}),
-        [user.uid]: selectedChat.unreadCounts?.[user.uid] || 0,
-        [recipientId]: (selectedChat.unreadCounts?.[recipientId] || 0) + 1,
-      },
-    };
-    setDraftChat(optimisticChat);
-    upsertLocalChat(optimisticChat);
-
+    const chatId = selectedChat.id;
+    const clientId = `client-${user.uid}-${crypto.randomUUID()}`;
+    const actor = me || {uid:user.uid,username:user.email?.split("@")[0] || "user",displayName:user.displayName || "Hivez User",photoURL:user.photoURL || ""};
+    const recipient = selectedChat.participantProfiles[recipientId] || {uid:recipientId,username:"user",displayName:"Hivez user",photoURL:""};
     try {
-      const { id: chatId, ...chatData } = selectedChat;
-      void chatId;
-      await setDoc(
-        doc(db, "chats", selectedChat.id),
-        {
-          ...chatData,
-          lastMessage: text,
-          lastMessageAt: serverTimestamp(),
-          lastMessageSenderId: user.uid,
-          [`unreadCounts.${recipientId}`]: increment(1),
-          // Keep the stored participant snapshot fresh so other sessions and
-          // new logins see current profile info without waiting for the
-          // live-profile resolution layer.
-          ...(me ? { [`participantProfiles.${user.uid}`]: me } : {}),
-          createdAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
-
-      await addDoc(collection(db, "chats", selectedChat.id, "messages"), {
-        clientId,
-        text,
-        senderId: user.uid,
-        messageType: "TEXT",
-        createdAt: serverTimestamp(),
-        readBy: [user.uid],
-        reactions: {},
-      });
-
-      await updateDoc(doc(db, "chats", selectedChat.id), {
-        lastMessage: text,
-        lastMessageAt: serverTimestamp(),
-        lastMessageSenderId: user.uid,
-      });
-      setPendingMessages((current) => ({
-        ...current,
-        [selectedChat.id]: (current[selectedChat.id] || []).filter((message) => message.clientId !== clientId),
-      }));
-
-      if (selectedChat.participants.includes(ULTRA_BEE_ID)) {
-        await runUltraBeeTurn(selectedChat.id, text);
-      }
+      if (recipientId !== ULTRA_BEE_ID && !(await canMessageUser(user.uid,recipientId)))
+        throw new Error("This account isn't accepting messages from you.");
+      setMessageText("");
+      const optimisticMessage: MessageDoc = {id:clientId,clientId,text,senderId:user.uid,messageType:"TEXT",createdAt:localTimestamp(),readBy:[user.uid],reactions:{}};
+      addLocalMessage(chatId,optimisticMessage);
+      setPendingMessages(current => ({...current,[chatId]:[...(current[chatId] || []),optimisticMessage]}));
+      await sendTextViaDm(actor,recipient,text,clientId);
+      setPendingMessages(current => ({...current,[chatId]:(current[chatId] || []).filter(message => message.clientId !== clientId)}));
+      const updated = {...selectedChat,lastMessage:text,lastMessageAt:optimisticMessage.createdAt,lastMessageSenderId:user.uid};
+      setDraftChat(updated);
+      upsertLocalChat(updated);
+      if (recipientId === ULTRA_BEE_ID) await runUltraBeeTurn(chatId,text);
     } catch (error) {
-      console.error("Failed to send message:", error);
+      setPendingMessages(current => ({...current,[chatId]:(current[chatId] || []).filter(message => message.clientId !== clientId)}));
+      setLocalMessages(current => {
+        const next = {...current,[chatId]:(current[chatId] || []).filter(message => message.clientId !== clientId)};
+        const serialized = Object.fromEntries(Object.entries(next).map(([id,items]) => [id,items.map(message => ({...message,createdAt:serializeTimestamp(message.createdAt)}))]));
+        localStorage.setItem(localMessagesKey(),JSON.stringify(serialized));
+        return next;
+      });
+      setMessageText(current => current || text);
+      toast.error(error instanceof Error ? error.message : "Your message wasn't sent. Please try again.");
     } finally {
+      sendLock.current = false;
       setSending(false);
     }
   }
@@ -866,6 +811,7 @@ export default function Chats() {
                             {message.messageType === "POST_SHARE" && message.postId ? (
                               <PostSharePreview
                                 postId={message.postId}
+                                authorId={message.postAuthorId}
                                 viewerId={user?.uid}
                                 mine={mine}
                                 onOpen={(postId) => navigate(`/post/${postId}`)}
@@ -1041,11 +987,13 @@ function Avatar({ user }: { user?: ChatUser | null }) {
 
 function PostSharePreview({
   postId,
+  authorId,
   viewerId,
   mine,
   onOpen,
 }: {
   postId: string;
+  authorId?: string;
   viewerId?: string;
   mine: boolean;
   onOpen: (postId: string) => void;
@@ -1055,43 +1003,21 @@ function PostSharePreview({
   const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
-    let active = true;
     setLoading(true);
-    getDoc(doc(db, "posts", postId))
-      .then(async (snap) => {
-        if (!active) return;
-        if (!snap.exists()) {
-          setUnavailable(true);
-          return;
-        }
-        const data = { id: snap.id, ...(snap.data() as Omit<FeedPost, "id">) } as FeedPost;
-        const allowed = await canUserAccessPost(viewerId, data);
-        if (!active) return;
-        if (!allowed) {
-          setUnavailable(true);
-          return;
-        }
-        setPost(data);
-        setUnavailable(false);
-      })
-      .catch(() => {
-        if (active) setUnavailable(true);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [postId, viewerId]);
+    setPost(null);
+    return listenToAccessiblePost(postId, viewerId, data => {
+      setPost(data);
+      setUnavailable(!data);
+      setLoading(false);
+    }, authorId);
+  }, [postId, viewerId, authorId]);
 
   if (loading) {
     return <div className="min-w-48 rounded-xl bg-black/10 p-3 text-[11px] font-bold">Loading post...</div>;
   }
 
   if (unavailable || !post) {
-    return <div className="min-w-48 rounded-xl bg-black/10 p-3 text-[11px] font-bold">Post unavailable</div>;
+    return <div className="min-w-0 max-w-full rounded-xl bg-black/10 p-3 text-[11px] font-bold" role="status">Post unavailable<span className="mt-1 block text-[10px] font-normal opacity-75">It may be private or no longer shared with you.</span></div>;
   }
 
   const media = post.mediaItems?.[0];
@@ -1102,7 +1028,8 @@ function PostSharePreview({
     <button
       type="button"
       onClick={() => onOpen(post.id)}
-      className={`block min-w-52 overflow-hidden rounded-xl border text-left transition hover:opacity-95 ${
+      aria-label={`Open shared post by @${post.username || "user"}`}
+      className={`block w-full min-w-0 max-w-[280px] overflow-hidden rounded-xl border text-left transition hover:opacity-95 ${
         mine ? "border-white/25 bg-white/10" : "border-[#1c1d1a]/10 bg-[#f7f7f2] dark:border-neutral-800 dark:bg-[#181818]"
       }`}
     >

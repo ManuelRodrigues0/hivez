@@ -16,17 +16,16 @@ import {
   Repeat2,
 } from "lucide-react";
 import {
-  collection,
   deleteDoc,
   doc,
   getDoc,
   onSnapshot,
-  query,
-  where,
 } from "firebase/firestore";
 import { db } from "../../firebase/firebase";
+import { listenToAccessiblePosts } from "@/services/accessiblePosts";
 import { useAuth } from "../../context/AuthContext";
 import HivezLoader from "@/components/common/HivezLoader";
+import ThemeVignette from "@/components/appearance/ThemeVignette";
 import { createNotification } from "@/services/notifications";
 import {
   createFollowRequest,
@@ -123,12 +122,12 @@ export default function Profile() {
     canViewProfileContent(currentUser?.uid, profileUid, profile).then(
       (allowed) => {
         if (active) setCanViewProtectedContent(allowed);
-      },
+      }, () => { if (active) setCanViewProtectedContent(false); },
     );
     return () => {
       active = false;
     };
-  }, [currentUser?.uid, profile, profileUid]);
+  }, [currentUser?.uid, profile, profileUid, following]);
 
   useEffect(() => {
     if (!profileUid) {
@@ -142,14 +141,9 @@ export default function Profile() {
     }
 
     setPostsLoading(true);
-    const q = query(collection(db, "posts"), where("uid", "==", profileUid));
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const posts: FeedPost[] = snapshot.docs.map((doc) => ({
-          ...(doc.data() as Omit<FeedPost, "id">), id: doc.id,
-        }));
+    const unsubscribe = listenToAccessiblePosts(
+      {viewerId:currentUser?.uid,authorId:profileUid},
+      (posts) => {
 
         posts.sort((a, b) => {
           const aTime = a.createdAt?.toDate?.()?.getTime?.() || 0;
@@ -423,9 +417,9 @@ export default function Profile() {
       icon === "rehives" ? Repeat2 : icon === "media" ? Film : Grid3X3;
     return (
       <div className="flex min-h-[220px] flex-col items-center justify-center py-16 text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#1c1d1a]/10 bg-white dark:border-neutral-800 dark:bg-[#121212]">
+        <ThemeVignette fallback={<div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#1c1d1a]/10 bg-white dark:border-neutral-800 dark:bg-[#121212]">
           <Icon size={20} className="text-[#3d654c] dark:text-[#f2c14e]" />
-        </div>
+        </div>}/>
         <h3 className="mt-3 text-xs font-bold text-[#1c1d1a] dark:text-white">
           {title}
         </h3>
@@ -549,7 +543,7 @@ export default function Profile() {
                   onClick={toggleFollow}
                 >
                   {followBusy
-                    ? "Updating?"
+                    ? "Updating…"
                     : following
                       ? "Following"
                       : followRequestPending

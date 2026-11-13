@@ -1,0 +1,10 @@
+{
+  "project": "demo-hivez-design",
+  "uid": "5YliBcGq6PG8eIJNTrpDlXWQOJ9H",
+  "notice": "Synthetic data in local emulators only",
+  "postIds": [
+    "local-cleanup",
+    "local-street",
+    "local-help"
+  ]
+}

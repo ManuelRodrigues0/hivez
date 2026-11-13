@@ -1,0 +1,54 @@
+{
+  "origin": "http://localhost:5175",
+  "results": [
+    {
+      "name": "Hivez no longer mounts the recurring corner graphic on home, profile, settings or composer",
+      "status": "passed"
+    },
+    {
+      "name": "The new flight progresses, cleans up and accompanies a real like/keyboard unlike",
+      "status": "passed"
+    },
+    {
+      "name": "The gallery demo uses the same signature in light, dark and mobile",
+      "status": "passed"
+    },
+    {
+      "name": "Tap/arrival switches, master pause and reduced motion remain independent",
+      "status": "passed"
+    },
+    {
+      "name": "Other editions retain their arrival art and tap identity",
+      "status": "passed"
+    }
+  ],
+  "evidence": {
+    "errors": [],
+    "console": [
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+      },
+      {
+        "type": "warning",
+        "text": "[2026-10-27T20:15:24.581Z]  @firebase/firestore: Firestore (12.15.0): WebChannelConnection RPC 'Listen' stream 0x17dc08c0 transport errored. Name: undefined Message: undefined"
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector"
+      }
+    ],
+    "blocked": [
+      {
+        "url": "https://www.google.com/images/cleardot.gif",
+        "method": "GET"
+      }
+    ],
+    "failed": [
+      {
+        "url": "https://www.google.com/images/cleardot.gif",
+        "reason": "net::ERR_BLOCKED_BY_CLIENT.Inspector"
+      }
+    ]
+  }
+}

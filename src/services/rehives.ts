@@ -1,7 +1,6 @@
 import {
   collection,
   doc,
-  documentId,
   getDoc,
   limit,
   onSnapshot,
@@ -13,7 +12,8 @@ import {
   type Unsubscribe,
 } from "firebase/firestore";
 
-import { db } from "@/firebase/firebase";
+import { auth, db } from "@/firebase/firebase";
+import { listenToAccessiblePost } from "@/services/postAccess";
 import type { FeedPost } from "@/components/feed/Feed";
 import { createNotification, type NotificationActor } from "@/services/notifications";
 import { canUserAccessPost } from "@/services/privacy";
@@ -130,29 +130,11 @@ export function listenToPostsByIds(postIds: string[], onNext: (posts: FeedPost[]
   }
 
   const postMap = new Map<string, FeedPost>();
-  const chunks: string[][] = [];
-  for (let index = 0; index < ids.length; index += 10) {
-    chunks.push(ids.slice(index, index + 10));
-  }
-
-  const notify = () => {
-    onNext(ids.map((id) => postMap.get(id)).filter(Boolean) as FeedPost[]);
-  };
-
-  const unsubs: Unsubscribe[] = chunks.map((chunk) => {
-    const q = query(collection(db, "posts"), where(documentId(), "in", chunk));
-    return onSnapshot(
-      q,
-      (snapshot) => {
-        chunk.forEach((id) => postMap.delete(id));
-        snapshot.docs.forEach((postDoc) => {
-          postMap.set(postDoc.id, { ...(postDoc.data() as Omit<FeedPost, "id">), id: postDoc.id, });
-        });
-        notify();
-      },
-      onError
-    );
-  });
+  const notify = () => onNext(ids.map(id=>postMap.get(id)).filter(Boolean) as FeedPost[]);
+  const unsubs: Unsubscribe[] = ids.map(id=>listenToAccessiblePost(id,auth.currentUser?.uid,post=>{
+    if(post) postMap.set(id,post);else postMap.delete(id);
+    notify();
+  },undefined,onError));
 
   return () => unsubs.forEach((unsubscribe) => unsubscribe());
 }

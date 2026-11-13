@@ -28,6 +28,10 @@ import UpdatesPanel from "./UpdatesPanel";
 import HiveNav from "./HiveNav";
 import "./updatesPanel.css";
 import "@/styles/workspace.css";
+import "@/styles/appearance.css";
+import ThemeArtwork from "@/components/appearance/ThemeArtwork";
+import { getAppearanceTheme } from "@/theme/themes";
+import ThemeExperience from "@/components/appearance/ThemeExperience";
 
 interface ChatPreviewDoc {
   id: string;
@@ -324,7 +328,7 @@ export default function MainLayout() {
             accessibility: "Accessibility",
             language: "Language",
             data: "Data",
-            delete: "Delete / deactivate",
+            delete: "Account access",
           };
           return settingsTitles[section] || "Settings";
         }
@@ -340,7 +344,7 @@ export default function MainLayout() {
     setSidebarOpen(false);
   }
 
-  const { resolvedTheme, toggleTheme } = useTheme();
+  const { resolvedTheme, toggleTheme, appearanceTheme } = useTheme();
   const mobileNavRef = useRef<HTMLDialogElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -514,6 +518,11 @@ export default function MainLayout() {
         onMouseEnter={handleSidebarMouseEnter}
         onMouseLeave={handleSidebarMouseLeave}
       >
+        {appearanceTheme !== "hivez" && (
+          <div className="hv-edition-art" aria-hidden="true">
+            <ThemeArtwork motif={getAppearanceTheme(appearanceTheme).motif} />
+          </div>
+        )}
         <HiveNav
           collapsed={!isSidebarExpanded}
           unread={unreadNotifications}
@@ -615,6 +624,7 @@ export default function MainLayout() {
         open={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
       />
+      <ThemeExperience />
     </div>
   );
 }

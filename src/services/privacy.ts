@@ -17,7 +17,8 @@ import { db } from "@/firebase/firebase";
 import { isBlockedBetween } from "@/services/blocks";
 
 export type AccountPrivacy = "public" | "private";
-export type MessagePrivacy = "everyone" | "followers" | "following" | "mutuals" | "nobody";
+export type MessagePrivacy =
+  "everyone" | "followers" | "following" | "mutuals" | "nobody";
 export type InteractionPrivacy = "everyone" | "followers" | "nobody";
 
 export interface UserPrivacySettings {
@@ -26,6 +27,7 @@ export interface UserPrivacySettings {
   mentions: InteractionPrivacy;
   comments: InteractionPrivacy;
   discoverable: boolean;
+  locationSharing: boolean;
 }
 
 export interface SearchableUser {
@@ -43,24 +45,32 @@ export const DEFAULT_PRIVACY: UserPrivacySettings = {
   mentions: "everyone",
   comments: "everyone",
   discoverable: true,
+  locationSharing: false,
 };
 
 /** How the current viewer prefers to see posts the author flagged as sensitive. */
 export type SensitiveContentPreference = "show" | "blur" | "hide";
 
-export function sensitiveContentPreference(profile?: DocumentData | null): SensitiveContentPreference {
-  const raw = (profile?.preferences as { sensitiveContent?: string } | undefined)?.sensitiveContent;
+export function sensitiveContentPreference(
+  profile?: DocumentData | null,
+): SensitiveContentPreference {
+  const raw = (
+    profile?.preferences as { sensitiveContent?: string } | undefined
+  )?.sensitiveContent;
   return raw === "blur" || raw === "hide" ? raw : "show";
 }
 
-export async function saveSensitiveContentPreference(uid: string, pref: SensitiveContentPreference) {
+export async function saveSensitiveContentPreference(
+  uid: string,
+  pref: SensitiveContentPreference,
+) {
   await setDoc(
     doc(db, "users", uid),
     {
       preferences: { sensitiveContent: pref },
       updatedAt: serverTimestamp(),
     },
-    { merge: true }
+    { merge: true },
   );
 }
 
@@ -68,14 +78,18 @@ function cleanSearchText(value: string) {
   return value.trim().replace(/^@+/, "").toLowerCase();
 }
 
-export function normalizePrivacy(profile?: DocumentData | null): UserPrivacySettings {
+export function normalizePrivacy(
+  profile?: DocumentData | null,
+): UserPrivacySettings {
   const raw = (profile?.privacy || {}) as Partial<UserPrivacySettings>;
   const legacyPrivate =
     profile?.isPrivate === true ||
     profile?.privateAccount === true ||
     profile?.accountPrivacy === "private";
-  const account: AccountPrivacy = raw.account === "private" || legacyPrivate ? "private" : "public";
-  const defaultMessages = account === "private" ? "followers" : DEFAULT_PRIVACY.messages;
+  const account: AccountPrivacy =
+    raw.account === "private" || legacyPrivate ? "private" : "public";
+  const defaultMessages =
+    account === "private" ? "followers" : DEFAULT_PRIVACY.messages;
 
   return {
     account,
@@ -88,19 +102,29 @@ export function normalizePrivacy(profile?: DocumentData | null): UserPrivacySett
         ? raw.messages
         : defaultMessages,
     mentions:
-      raw.mentions === "followers" || raw.mentions === "nobody" || raw.mentions === "everyone"
+      raw.mentions === "followers" ||
+      raw.mentions === "nobody" ||
+      raw.mentions === "everyone"
         ? raw.mentions
         : DEFAULT_PRIVACY.mentions,
     comments:
-      raw.comments === "followers" || raw.comments === "nobody" || raw.comments === "everyone"
+      raw.comments === "followers" ||
+      raw.comments === "nobody" ||
+      raw.comments === "everyone"
         ? raw.comments
         : DEFAULT_PRIVACY.comments,
-    discoverable: raw.discoverable === false ? false : DEFAULT_PRIVACY.discoverable,
+    discoverable:
+      raw.discoverable === false ? false : DEFAULT_PRIVACY.discoverable,
+    locationSharing: raw.locationSharing === true,
   };
 }
 
-export function visibilityForProfile(profile?: DocumentData | null): "public" | "followers" {
-  return normalizePrivacy(profile).account === "private" ? "followers" : "public";
+export function visibilityForProfile(
+  profile?: DocumentData | null,
+): "public" | "followers" {
+  return normalizePrivacy(profile).account === "private"
+    ? "followers"
+    : "public";
 }
 
 export async function getUserProfileData(uid: string) {
@@ -108,18 +132,23 @@ export async function getUserProfileData(uid: string) {
   return snap.exists() ? snap.data() : null;
 }
 
-export async function isFollowing(followerId: string | null | undefined, targetId: string | null | undefined) {
+export async function isFollowing(
+  followerId: string | null | undefined,
+  targetId: string | null | undefined,
+) {
   if (!followerId || !targetId || followerId === targetId) return false;
   const snap = await getDoc(doc(db, "follows", `${followerId}_${targetId}`));
   if (snap.exists()) return true;
-  const subSnap = await getDoc(doc(db, "users", followerId, "following", targetId));
+  const subSnap = await getDoc(
+    doc(db, "users", followerId, "following", targetId),
+  );
   return subSnap.exists();
 }
 
 export async function canViewProfileContent(
   viewerId: string | null | undefined,
   profileId: string,
-  profileData?: DocumentData | null
+  profileData?: DocumentData | null,
 ) {
   if (viewerId === profileId) return true;
   if (await isBlockedBetween(viewerId, profileId)) return false;
@@ -131,7 +160,8 @@ export async function canViewProfileContent(
 
 export async function canUserAccessPost(
   viewerId: string | null | undefined,
-  post: { uid?: string; visibility?: string; deleted?: boolean } | null | undefined
+  post:
+    { uid?: string; visibility?: string; deleted?: boolean } | null | undefined,
 ) {
   if (!post || !post.uid || post.deleted) return false;
   if (viewerId === post.uid) return true;
@@ -139,7 +169,10 @@ export async function canUserAccessPost(
 
   const author = await getUserProfileData(post.uid);
   const authorPrivacy = normalizePrivacy(author);
-  const protectedPost = post.visibility === "followers" || post.visibility === "private" || authorPrivacy.account === "private";
+  const protectedPost =
+    post.visibility === "followers" ||
+    post.visibility === "private" ||
+    authorPrivacy.account === "private";
   if (!protectedPost) return true;
   return isFollowing(viewerId, post.uid);
 }
@@ -151,33 +184,42 @@ export async function canUserAccessPost(
  */
 export async function canReceiveSharedPost(
   recipientId: string,
-  post: { uid?: string; visibility?: string; deleted?: boolean } | null | undefined,
+  post:
+    { uid?: string; visibility?: string; deleted?: boolean } | null | undefined,
 ) {
   if (!post?.uid || post.deleted) return false;
   if (recipientId === post.uid) return true;
   const author = await getUserProfileData(post.uid);
-  const protectedPost = post.visibility === "followers" || post.visibility === "private" || normalizePrivacy(author).account === "private";
+  const protectedPost =
+    post.visibility === "followers" ||
+    post.visibility === "private" ||
+    normalizePrivacy(author).account === "private";
   return !protectedPost || isFollowing(recipientId, post.uid);
 }
 
-export async function filterVisiblePosts<T extends { uid?: string; visibility?: string; deleted?: boolean }>(
-  viewerId: string | null | undefined,
-  posts: T[]
-) {
-  const authorIds = [...new Set(posts.map((post) => post.uid).filter(Boolean))] as string[];
+export async function filterVisiblePosts<
+  T extends { uid?: string; visibility?: string; deleted?: boolean },
+>(viewerId: string | null | undefined, posts: T[]) {
+  const authorIds = [
+    ...new Set(posts.map((post) => post.uid).filter(Boolean)),
+  ] as string[];
   const profiles = new Map<string, DocumentData | null>();
   await Promise.all(
     authorIds.map(async (uid) => {
       profiles.set(uid, await getUserProfileData(uid));
-    })
+    }),
   );
 
-  const privateAuthorIds = authorIds.filter((uid) => normalizePrivacy(profiles.get(uid)).account === "private");
+  const privateAuthorIds = authorIds.filter(
+    (uid) => normalizePrivacy(profiles.get(uid)).account === "private" ||
+      posts.some(post => post.uid === uid && (post.visibility === "followers" || post.visibility === "private")),
+  );
   const followAccess = new Set<string>();
   await Promise.all(
     privateAuthorIds.map(async (uid) => {
-      if (viewerId === uid || (await isFollowing(viewerId, uid))) followAccess.add(uid);
-    })
+      if (viewerId === uid || (await isFollowing(viewerId, uid)))
+        followAccess.add(uid);
+    }),
   );
 
   // Blocked pairs are hidden in both directions: the viewer never sees content
@@ -186,8 +228,9 @@ export async function filterVisiblePosts<T extends { uid?: string; visibility?: 
   const blockedAuthors = new Set<string>();
   await Promise.all(
     authorIds.map(async (uid) => {
-      if (uid !== viewerId && (await isBlockedBetween(viewerId, uid))) blockedAuthors.add(uid);
-    })
+      if (uid !== viewerId && (await isBlockedBetween(viewerId, uid)))
+        blockedAuthors.add(uid);
+    }),
   );
 
   return posts.filter((post) => {
@@ -195,15 +238,22 @@ export async function filterVisiblePosts<T extends { uid?: string; visibility?: 
     if (viewerId === post.uid) return true;
     if (blockedAuthors.has(post.uid)) return false;
     const privacy = normalizePrivacy(profiles.get(post.uid));
-    const protectedPost = post.visibility === "followers" || post.visibility === "private" || privacy.account === "private";
+    const protectedPost =
+      post.visibility === "followers" ||
+      post.visibility === "private" ||
+      privacy.account === "private";
     return !protectedPost || followAccess.has(post.uid);
   });
 }
 
-export async function canMessageUser(senderId: string | null | undefined, recipientId: string) {
+export async function canMessageUser(
+  senderId: string | null | undefined,
+  recipientId: string,
+) {
   if (!senderId || senderId === recipientId) return false;
   if (await isBlockedBetween(senderId, recipientId)) return false;
   const profile = await getUserProfileData(recipientId);
+  if (!profile) return false;
   const privacy = normalizePrivacy(profile);
   if (privacy.messages === "everyone") return true;
   if (privacy.messages === "nobody") return false;
@@ -216,7 +266,10 @@ export async function canMessageUser(senderId: string | null | undefined, recipi
   return senderFollowsRecipient && recipientFollowsSender;
 }
 
-export async function canMentionUser(actorId: string | null | undefined, targetId: string) {
+export async function canMentionUser(
+  actorId: string | null | undefined,
+  targetId: string,
+) {
   if (!actorId || actorId === targetId) return true;
   if (await isBlockedBetween(actorId, targetId)) return false;
   const profile = await getUserProfileData(targetId);
@@ -226,7 +279,10 @@ export async function canMentionUser(actorId: string | null | undefined, targetI
   return isFollowing(actorId, targetId);
 }
 
-export async function canCommentOnPost(actorId: string | null | undefined, post: { uid?: string }) {
+export async function canCommentOnPost(
+  actorId: string | null | undefined,
+  post: { uid?: string },
+) {
   if (!actorId || !post.uid) return false;
   if (actorId === post.uid) return true;
   if (await isBlockedBetween(actorId, post.uid)) return false;
@@ -237,20 +293,27 @@ export async function canCommentOnPost(actorId: string | null | undefined, post:
   return isFollowing(actorId, post.uid);
 }
 
-export async function saveUserPrivacySettings(uid: string, privacy: UserPrivacySettings) {
+export async function saveUserPrivacySettings(
+  uid: string,
+  privacy: UserPrivacySettings,
+) {
   await setDoc(
     doc(db, "users", uid),
     {
       privacy,
       accountPrivacy: privacy.account,
       isPrivate: privacy.account === "private",
+      privateAccount: privacy.account === "private",
       updatedAt: serverTimestamp(),
     },
-    { merge: true }
+    { merge: true },
   );
 }
 
-function userFromDoc(userDoc: { id: string; data: () => DocumentData }): SearchableUser | null {
+function userFromDoc(userDoc: {
+  id: string;
+  data: () => DocumentData;
+}): SearchableUser | null {
   const data = userDoc.data();
   const privacy = normalizePrivacy(data);
   if (!privacy.discoverable) return null;
@@ -264,14 +327,28 @@ function userFromDoc(userDoc: { id: string; data: () => DocumentData }): Searcha
   };
 }
 
-async function runUserPrefixQuery(field: "usernameLower" | "displayNameLower", term: string, maxResults: number) {
+async function runUserPrefixQuery(
+  field: "usernameLower" | "displayNameLower",
+  term: string,
+  maxResults: number,
+) {
   const snap = await getDocs(
-    query(collection(db, "users"), orderBy(field), startAt(term), endAt(`${term}\uf8ff`), limit(maxResults))
+    query(
+      collection(db, "users"),
+      orderBy(field),
+      startAt(term),
+      endAt(`${term}\uf8ff`),
+      limit(maxResults),
+    ),
   );
   return snap.docs.map(userFromDoc).filter(Boolean) as SearchableUser[];
 }
 
-export async function searchUsers(term: string, currentUserId?: string | null, maxResults = 12) {
+export async function searchUsers(
+  term: string,
+  currentUserId?: string | null,
+  maxResults = 12,
+) {
   const normalized = cleanSearchText(term);
   if (!normalized) return [];
 

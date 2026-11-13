@@ -1,5 +1,4 @@
-import { collection, getDocs, limit, orderBy, query, where } from "firebase/firestore";
-import { db } from "@/firebase/firebase";
+import { getAccessiblePosts, listenToAccessiblePosts } from "@/services/accessiblePosts";
 import type { FeedPost } from "@/components/feed/Feed";
 import { haversineKm, normalizeLocation, type GeoPointLike } from "@/services/location";
 
@@ -13,18 +12,8 @@ export interface MapBounds {
 export async function loadPostsInBounds(bounds: MapBounds, center?: GeoPointLike) {
   const southHash = `${Math.round((bounds.south + 90) * 100)}_`;
   const northHash = `${Math.round((bounds.north + 90) * 100) + 1}_\uf8ff`;
-  const snap = await getDocs(
-    query(
-      collection(db, "posts"),
-      where("locationSnapshot.geohash", ">=", southHash),
-      where("locationSnapshot.geohash", "<=", northHash),
-      orderBy("locationSnapshot.geohash"),
-      limit(180),
-    ),
-  );
-
-  return snap.docs
-    .map((item) => ({ id: item.id, ...item.data() }) as FeedPost)
+  const posts = await getAccessiblePosts({maximum:180,geoRange:[southHash,northHash]});
+  return posts
     .filter((post) => {
       const location = normalizeLocation(post.locationSnapshot);
       if (!location) return false;
@@ -34,4 +23,12 @@ export async function loadPostsInBounds(bounds: MapBounds, center?: GeoPointLike
       const location = normalizeLocation(post.locationSnapshot);
       return { ...post, distanceKm: location && center ? haversineKm(center, location) : undefined };
     });
+}
+
+export function listenPostsInBounds(bounds:MapBounds,center:GeoPointLike|undefined,next:(posts:FeedPost[])=>void,error:(issue:Error)=>void) {
+  const range:[string,string]=[`${Math.round((bounds.south+90)*100)}_`,`${Math.round((bounds.north+90)*100)+1}_\uf8ff`];
+  return listenToAccessiblePosts({maximum:180,geoRange:range},posts=>next(posts.filter(post=>{
+    const point=normalizeLocation(post.locationSnapshot);
+    return point && point.latitude<=bounds.north && point.latitude>=bounds.south && point.longitude<=bounds.east && point.longitude>=bounds.west;
+  }).map(post=>{const point=normalizeLocation(post.locationSnapshot);return {...post,distanceKm:point && center ? haversineKm(center,point):undefined};})),error);
 }

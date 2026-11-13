@@ -1,0 +1,10 @@
+[
+  {
+    "url": "https://www.minecraft.net/en-us",
+    "error": "TimeoutError: page.goto: Timeout 25000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"https://www.minecraft.net/en-us\", waiting until \"domcontentloaded\"\u001b[22m\n"
+  },
+  {
+    "url": "https://www.minecraft.net/en-us/about-minecraft",
+    "error": "TimeoutError: page.goto: Timeout 25000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"https://www.minecraft.net/en-us/about-minecraft\", waiting until \"domcontentloaded\"\u001b[22m\n"
+  }
+]

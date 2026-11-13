@@ -32,6 +32,43 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/follows/$(followerId + "_" + targetId));
     }
 
+    function followExistsAfter(followerId, targetId) {
+      return existsAfter(/databases/$(database)/documents/follows/$(followerId + "_" + targetId));
+    }
+
+    function followCounterUpdate(userId) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return signedIn() && (
+        (changed.hasOnly(["followers"])
+          && ((request.resource.data.followers == resource.data.get("followers", 0) + 1
+            && !isFollower(request.auth.uid, userId) && followExistsAfter(request.auth.uid, userId))
+          || (request.resource.data.followers == resource.data.get("followers", 0) - 1
+            && isFollower(request.auth.uid, userId) && !followExistsAfter(request.auth.uid, userId))))
+        || (changed.hasOnly(["following"])
+          && ((request.resource.data.following == resource.data.get("following", 0) + 1
+            && !isFollower(userId, request.auth.uid) && followExistsAfter(userId, request.auth.uid))
+          || (request.resource.data.following == resource.data.get("following", 0) - 1
+            && isFollower(userId, request.auth.uid) && !followExistsAfter(userId, request.auth.uid))))
+      );
+    }
+
+    function acceptsMessages(senderId, recipientId) {
+      let recipient = userDoc(recipientId).data;
+      let preference = recipient.get("privacy", {}).get("messages", isPrivateAccount(recipientId) ? "followers" : "everyone");
+      return noBlockBetween(senderId, recipientId) && (
+        preference == "everyone"
+        || (preference == "followers" && isFollower(senderId, recipientId))
+        || (preference == "following" && isFollower(recipientId, senderId))
+        || (preference == "mutuals" && isFollower(senderId, recipientId) && isFollower(recipientId, senderId))
+      );
+    }
+
+    function validMessageAudience(chatData) {
+      let otherId = chatData.participants[0] == request.auth.uid ? chatData.participants[1] : chatData.participants[0];
+      return chatData.participants.size() == 2 && otherId != request.auth.uid
+        && (otherId == "ultra-bee" || acceptsMessages(request.auth.uid, otherId));
+    }
+
     function canReadProtectedUserContent(userId) {
       return isOwner(userId)
         || !isPrivateAccount(userId)
@@ -41,14 +78,22 @@ service cloud.firestore {
     function canReadPostData(postData) {
       return signedIn()
         && postData.uid is string
+        && noBlockBetween(request.auth.uid, postData.uid)
         && (
-          postData.uid == request.auth.uid
+          postData.uid == request.auth.uid || isAdmin()
           || (
             !(postData.get("visibility", "public") in ["followers", "private"])
             && !isPrivateAccount(postData.uid)
           )
           || isFollower(request.auth.uid, postData.uid)
         );
+    }
+
+    function validSharedPost(chatData) {
+      let otherId = chatData.participants[0] == request.auth.uid ? chatData.participants[1] : chatData.participants[0];
+      let post = get(/databases/$(database)/documents/posts/$(request.resource.data.postId)).data;
+      return canReadPostData(post) && noBlockBetween(otherId, post.uid)
+        && (otherId == post.uid || (!(post.get("visibility", "public") in ["followers", "private"]) && !isPrivateAccount(post.uid)) || isFollower(otherId, post.uid));
     }
 
     function isCommunityMember(communityId) {
@@ -65,7 +110,7 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && userDoc(request.auth.uid).data.role == "admin";
+        && userDoc(request.auth.uid).data.get("role", "member") == "admin";
     }
 
     // Blocks are directional documents with a deterministic pair id. Both
@@ -125,8 +170,12 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read: if signedIn();
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && request.resource.data.get("role", "member") != "admin"
+        && request.resource.data.get("isAdmin", false) != true;
+      allow update: if (isOwner(userId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["role", "isAdmin"]))
+        || followCounterUpdate(userId);
       allow delete: if false;
 
       match /followers/{followerId} {
@@ -134,7 +183,8 @@ service cloud.firestore {
         allow create: if signedIn()
           && request.resource.data.followerId == followerId
           && request.resource.data.followingId == userId
-          && (request.auth.uid == followerId || request.auth.uid == userId);
+          && (request.auth.uid == followerId || request.auth.uid == userId)
+          && followExistsAfter(followerId, userId);
         allow delete: if signedIn() && (request.auth.uid == followerId || request.auth.uid == userId);
         allow update: if false;
       }
@@ -144,7 +194,8 @@ service cloud.firestore {
         allow create: if signedIn()
           && request.resource.data.followerId == userId
           && request.resource.data.followingId == followingId
-          && (request.auth.uid == userId || request.auth.uid == followingId);
+          && (request.auth.uid == userId || request.auth.uid == followingId)
+          && followExistsAfter(userId, followingId);
         allow delete: if signedIn() && (request.auth.uid == userId || request.auth.uid == followingId);
         allow update: if false;
       }
@@ -184,9 +235,8 @@ service cloud.firestore {
 
     match /posts/{postId} {
       allow get: if canReadPostData(resource.data);
-      // Broad list queries remain authenticated for backward compatibility with
-      // existing feed/search listeners; client code filters private content.
-      allow list: if signedIn();
+      // Queries must prove the author's audience. UI filtering is not access control.
+      allow list: if canReadPostData(resource.data);
       allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid;
       allow update: if signedIn()
@@ -239,12 +289,14 @@ service cloud.firestore {
         );
       allow create: if signedIn()
         && request.auth.uid in request.resource.data.participants
+        && validMessageAudience(request.resource.data)
         && noBlockBetween(request.auth.uid, request.resource.data.participants[0])
         && (request.resource.data.participants.size() < 2
           || noBlockBetween(request.auth.uid, request.resource.data.participants[1]));
       allow update: if signedIn()
         && request.auth.uid in resource.data.participants
-        && request.auth.uid in request.resource.data.participants;
+        && request.resource.data.participants.size() == resource.data.participants.size()
+        && request.resource.data.participants.hasAll(resource.data.participants);
       allow delete: if false;
 
       match /messages/{messageId} {
@@ -253,6 +305,9 @@ service cloud.firestore {
         allow create: if signedIn()
           && request.resource.data.senderId == request.auth.uid
           && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
+          && validMessageAudience(get(/databases/$(database)/documents/chats/$(chatId)).data)
+          && (request.resource.data.get("messageType", "TEXT") != "POST_SHARE"
+            || validSharedPost(get(/databases/$(database)/documents/chats/$(chatId)).data))
           && noBlockBetween(request.auth.uid, get(/databases/$(database)/documents/chats/$(chatId)).data.participants[0])
           && (get(/databases/$(database)/documents/chats/$(chatId)).data.participants.size() < 2
             || noBlockBetween(request.auth.uid, get(/databases/$(database)/documents/chats/$(chatId)).data.participants[1]))
@@ -262,6 +317,8 @@ service cloud.firestore {
           || (signedIn()
             && request.resource.data.senderId == "ultra-bee"
             && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
+            && "ultra-bee" in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
+            && get(/databases/$(database)/documents/chats/$(chatId)).data.participants.size() == 2
             && request.auth.uid in chatId.split("_"));
         allow update: if signedIn()
           && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
@@ -299,8 +356,12 @@ service cloud.firestore {
     match /follows/{followId} {
       allow read: if signedIn();
       allow create: if signedIn()
-        && request.resource.data.followerId == request.auth.uid
         && followId == request.resource.data.followerId + "_" + request.resource.data.followingId
+        && request.resource.data.followerId != request.resource.data.followingId
+        && ((request.resource.data.followerId == request.auth.uid && !isPrivateAccount(request.resource.data.followingId))
+          || (request.resource.data.followingId == request.auth.uid
+            && exists(/databases/$(database)/documents/followRequests/$(followId))
+            && get(/databases/$(database)/documents/followRequests/$(followId)).data.status == "pending"))
         && noBlockBetween(request.resource.data.followerId, request.resource.data.followingId);
       allow delete: if signedIn()
         && (resource.data.followerId == request.auth.uid || resource.data.followingId == request.auth.uid);
@@ -308,7 +369,8 @@ service cloud.firestore {
     }
 
     match /followRequests/{requestId} {
-      allow read: if signedIn()
+      allow get: if signedIn() && request.auth.uid in requestId.split("_");
+      allow list: if signedIn()
         && (resource.data.requesterId == request.auth.uid || resource.data.targetId == request.auth.uid);
       allow create: if signedIn()
         && request.resource.data.requesterId == request.auth.uid
@@ -333,7 +395,8 @@ service cloud.firestore {
         );
       allow create: if signedIn()
         && request.resource.data.blockerId == request.auth.uid
-        && blockId == request.resource.data.blockerId + "_" + request.resource.data.blockedId
+        && (blockId == request.resource.data.blockerId + "_" + request.resource.data.blockedId
+          || blockId == request.resource.data.blockedId + "_" + request.resource.data.blockerId)
         && request.resource.data.blockerId != request.resource.data.blockedId;
       allow delete: if signedIn() && resource.data.blockerId == request.auth.uid;
       allow update: if false;

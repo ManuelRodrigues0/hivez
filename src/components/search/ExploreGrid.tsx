@@ -3,7 +3,7 @@ import PostActions from "@/components/feed/PostActions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BadgeCheck, Image as ImageIcon, Layers, Play, Sparkles } from "lucide-react";
-import { onSnapshot } from "firebase/firestore";
+import { listenToAccessiblePosts } from "@/services/accessiblePosts";
 
 import HivezLoader from "@/components/common/HivezLoader";
 import type { FeedPost } from "@/components/feed/Feed";
@@ -13,7 +13,6 @@ import { useLiveProfiles } from "@/hooks/useLiveProfile";
 import {
   loadFeedBundle,
   rankFeedPosts,
-  recentPostsQuery,
   type FeedContextBundle,
 } from "@/services/feedRanking";
 import { filterVisiblePosts } from "@/services/privacy";
@@ -67,12 +66,11 @@ export default function ExploreGrid() {
 
   useEffect(() => {
     let active = true;
-    const unsubscribe = onSnapshot(
-      recentPostsQuery(),
-      async (snapshot) => {
+    const unsubscribe = listenToAccessiblePosts(
+      {viewerId:user?.uid},
+      async (live) => {
         const bundle = bundleRef.current;
         if (!bundle) return;
-        const live = snapshot.docs.map((postDoc) => ({ ...(postDoc.data() as Omit<FeedPost, "id">), id: postDoc.id, }));
         const visible = await filterVisiblePosts(user?.uid, live);
         if (!active) return;
         setPosts(rankFeedPosts(visible, bundle).slice(0, 60));

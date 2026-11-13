@@ -3,15 +3,7 @@
 // IMPORTS
 // ============================================================
 
-import {
-  doc,
-  getDoc,
-  getDocs,
-  collection,
-  query,
-  where,
-  setDoc,
-} from "firebase/firestore";
+import { doc, setDoc } from "firebase/firestore";
 import {
   Accessibility,
   Activity,
@@ -28,7 +20,6 @@ import {
   ArrowUpRight,
   Contrast,
   Database,
-  Download,
   Eye,
   Fingerprint,
   KeyRound,
@@ -40,12 +31,10 @@ import {
   MapPin,
   MessageCircle,
   Moon,
-  Phone,
   Shield,
   ShieldCheck,
   Sparkles,
   Sun,
-  Tag,
   Trash2,
   Type,
   User,
@@ -68,13 +57,17 @@ import {
   useNavigate,
 } from "react-router-dom";
 import { toast } from "sonner";
-import beeStill from "@/assets/auth/newbee2.png";
 import "./settings.css";
 import { useAuth } from "@/context/AuthContext.tsx";
 import { useTheme } from "@/context/ThemeContext.tsx";
+import ThemeStudio from "@/components/appearance/ThemeStudio";
+import { getAppearanceTheme, themePreviewStyle } from "@/theme/themes";
+import { THEME_EFFECTS } from "@/theme/effects";
+import AccountBackupPanel from "@/components/settings/AccountBackupPanel";
+import SignInActivity from "@/components/settings/SignInActivity";
+import PushNotificationControl from "@/components/settings/PushNotificationControl";
 import { db } from "@/firebase/firebase.ts";
 import { logout } from "@/services/auth.ts";
-import { enablePushNotifications } from "@/services/pushNotifications.ts";
 import {
   normalizePrivacy,
   saveSensitiveContentPreference,
@@ -88,7 +81,8 @@ import {
 import {
   reauthenticateWithCredential,
   EmailAuthProvider,
-  updateEmail,
+  verifyBeforeUpdateEmail,
+  reload,
   updatePassword,
 } from "firebase/auth";
 
@@ -129,7 +123,7 @@ const SETTINGS_CATEGORIES: SettingsCategory[] = [
   {
     key: "security",
     label: "Security",
-    description: "Two-factor authentication, passkeys, login activity, devices",
+    description: "Sign-in method, password and recent sign-ins",
     path: "/settings/security",
     icon: Shield,
     group: "privacy-safety",
@@ -153,7 +147,7 @@ const SETTINGS_CATEGORIES: SettingsCategory[] = [
   {
     key: "appearance",
     label: "Appearance",
-    description: "Light and dark theme, font size, animations",
+    description: "Theme collection, light and dark mode, font size, animations",
     path: "/settings/appearance",
     icon: Moon,
     group: "appearance-accessibility",
@@ -177,7 +171,7 @@ const SETTINGS_CATEGORIES: SettingsCategory[] = [
   {
     key: "data",
     label: "Data",
-    description: "Download, usage and on-device cache",
+    description: "Backup, restore, storage and on-device cache",
     path: "/settings/data",
     icon: Database,
     group: "data",
@@ -202,10 +196,10 @@ const SETTINGS_CATEGORIES: SettingsCategory[] = [
   },
   {
     key: "delete",
-    label: "Delete / deactivate",
-    description: "Temporarily or permanently close your account",
+    label: "Account access",
+    description: "Sign out of this browser while keeping your account and data",
     path: "/settings/delete",
-    icon: Trash2,
+    icon: LogOut,
     group: "danger-zone",
   },
 ];
@@ -341,24 +335,6 @@ export function Switch({
   );
 }
 
-export function PlannedRow({
-  icon,
-  title,
-  subtitle,
-  note = "Unavailable",
-}: {
-  icon: LucideIcon;
-  title: string;
-  subtitle: string;
-  note?: string;
-}) {
-  return (
-    <SettingRow icon={icon} title={title} subtitle={subtitle}>
-      <span className="settings-badge">{note}</span>
-    </SettingRow>
-  );
-}
-
 export function NavRow({
   icon: Icon,
   title,
@@ -399,16 +375,17 @@ const SEARCH_TERMS: Record<string, string> = {
   account: "profile photo name password credentials public private contact",
   privacy:
     "public private followers mutuals everyone nobody tags location sharing",
-  security: "google email sign in mfa authentication",
+  security: "google email password sign in history activity authentication",
   notifications:
     "likes comments rehives mentions follow requests messages email sms alerts",
   content:
     "show blur hide environment education health infrastructure safety community technology culture volunteering mentorship fundraising advocacy",
-  appearance: "system auto light dark font text size small large reduce motion",
+  appearance:
+    "system auto light dark themes spiderman spider-man hello kitty batman kuromi matrix matcha ocean lavender espresso colour color font text size small large reduce motion",
   accessibility: "high contrast text font size small large animations",
   language: "english hindi tamil",
-  data: "export json clear storage drafts cache",
-  delete: "sign out logout close account",
+  data: "export import restore backup json download clear storage drafts cache",
+  delete: "sign out logout account access close deactivate delete",
 };
 const PAGE_NOTES: Record<string, string> = {
   account: "The details that make you, you.",
@@ -457,167 +434,158 @@ function SettingsLayout() {
   }, []);
 
   return (
-    <div className="hv-settings-size"><div className="hivez-settings">
-      <a className="settings-skip" href="#settings-content">
-        Skip to settings content
-      </a>
-      <aside className="settings-sidebar">
-        <Link to="/settings" className="settings-brand">
-          <span>
-            <SlidersHorizontal size={20} />
-          </span>
-          Settings
-        </Link>
-        <p className="settings-sidebar-caption">A little more you.</p>
-        <nav aria-label="Settings categories">
-          <NavLink to="/settings" end className="settings-sidebar-link">
-            <SlidersHorizontal size={17} />
-            Overview
-          </NavLink>
-          {NAV_GROUPS.map((group) => (
-            <div className="settings-nav-group" key={group.label}>
-              <p>{group.label}</p>
-              {group.keys.map((key) => {
-                const category = SETTINGS_CATEGORIES.find(
-                  (item) => item.key === key,
-                )!;
-                const Icon = category.icon;
-                return (
-                  <NavLink
-                    key={key}
-                    to={category.path}
-                    className={`settings-sidebar-link ${key === "delete" ? "settings-danger-link" : ""}`}
-                  >
-                    <Icon size={17} aria-hidden="true" />
-                    <span>{category.label}</span>
-                    {category.external && (
-                      <ArrowUpRight size={13} aria-hidden="true" />
-                    )}
-                  </NavLink>
-                );
-              })}
-            </div>
-          ))}
-        </nav>
-        <div className="settings-sidebar-foot">
-          <span className="settings-hive-dot" />
-          Made for your kind of community.
-        </div>
-      </aside>
-      <div className="settings-workspace">
-        <div className="settings-toolbar">
-          <div className="settings-breadcrumb">
-            <Link to="/settings">Settings</Link>
-            <ChevronRight size={13} />
-            <span>{active?.label || "Overview"}</span>
-          </div>
-          <div className="settings-search">
-            <Search size={17} aria-hidden="true" />
-            <input
-              ref={searchRef}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") setSearch("");
-              }}
-              aria-label="Find a setting"
-              placeholder="Find a setting…"
-              type="search"
-            />
-            {search ? (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => {
-                  setSearch("");
-                  searchRef.current?.focus();
-                }}
-              >
-                <X size={15} />
-              </button>
-            ) : (
-              <kbd>Ctrl K</kbd>
-            )}
-          </div>
-        </div>
-        <div className="settings-mobile-nav">
-          <label htmlFor="settings-category">Explore settings</label>
-          <SettingsMobileNavigation />
-        </div>
-        <div id="settings-content" className="settings-content" tabIndex={-1}>
-          <header className="settings-page-heading">
-            <span className="settings-eyebrow">
-              {term
-                ? "A quicker way there"
-                : active
-                  ? "Your preferences"
-                  : "At home in Hivez"}
+    <div className="hv-settings-size">
+      <div className="hivez-settings">
+        <a className="settings-skip" href="#settings-content">
+          Skip to settings content
+        </a>
+        <aside className="settings-sidebar">
+          <Link to="/settings" className="settings-brand">
+            <span>
+              <SlidersHorizontal size={20} />
             </span>
-            <h1 ref={headingRef} tabIndex={-1}>
-              {term
-                ? "Find your setting"
-                : active?.label || "Your hive. Your way."}
-            </h1>
-            <p>
-              {term
-                ? `Results for “${search.trim()}”`
-                : active
-                  ? PAGE_NOTES[active.key] || active.description
-                  : "Fine-tune your space, your connections, and your everyday buzz."}
-            </p>
-          </header>
-          {term ? (
-            <div className="settings-search-results">
-              <p className="settings-result-count" role="status">
-                {results.length}{" "}
-                {results.length === 1 ? "category" : "categories"} found
-              </p>
-              {results.length ? (
-                <SettingsSection>
-                  {results.map((category) => (
-                    <Link
-                      className="settings-search-result"
-                      key={category.key}
+            Settings
+          </Link>
+          <nav aria-label="Settings categories">
+            <NavLink to="/settings" end className="settings-sidebar-link">
+              <SlidersHorizontal size={17} />
+              Overview
+            </NavLink>
+            {NAV_GROUPS.map((group) => (
+              <div className="settings-nav-group" key={group.label}>
+                <p>{group.label}</p>
+                {group.keys.map((key) => {
+                  const category = SETTINGS_CATEGORIES.find(
+                    (item) => item.key === key,
+                  )!;
+                  const Icon = category.icon;
+                  return (
+                    <NavLink
+                      key={key}
                       to={category.path}
-                      onClick={() => setSearch("")}
+                      className={`settings-sidebar-link ${key === "delete" ? "settings-danger-link" : ""}`}
                     >
-                      <category.icon size={20} />
-                      <span>
-                        <strong>{category.label}</strong>
-                        <small>{category.description}</small>
-                      </span>
-                      <ChevronRight size={17} />
-                    </Link>
-                  ))}
-                </SettingsSection>
+                      <Icon size={17} aria-hidden="true" />
+                      <span>{category.label}</span>
+                      {category.external && (
+                        <ArrowUpRight size={13} aria-hidden="true" />
+                      )}
+                    </NavLink>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
+        </aside>
+        <div className="settings-workspace">
+          <div className="settings-toolbar">
+            <div className="settings-breadcrumb">
+              <Link to="/settings">Settings</Link>
+              <ChevronRight size={13} />
+              <span>{active?.label || "Overview"}</span>
+            </div>
+            <div className="settings-search">
+              <Search size={17} aria-hidden="true" />
+              <input
+                ref={searchRef}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") setSearch("");
+                }}
+                aria-label="Find a setting"
+                placeholder="Find a setting…"
+                type="search"
+              />
+              {search ? (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => {
+                    setSearch("");
+                    searchRef.current?.focus();
+                  }}
+                >
+                  <X size={15} />
+                </button>
               ) : (
-                <div className="settings-empty">
-                  <Search size={28} />
-                  <h2>No settings found</h2>
-                  <p>Try “theme”, “messages”, or “text size”.</p>
-                  <button
-                    className="settings-button"
-                    onClick={() => {
-                      setSearch("");
-                      searchRef.current?.focus();
-                    }}
-                  >
-                    Clear search
-                  </button>
-                </div>
+                <kbd>Ctrl K</kbd>
               )}
             </div>
-          ) : null}
-          <div hidden={Boolean(term)}>
-            <Outlet />
           </div>
-          <footer className="settings-footer">
-            <span>HIVEZ</span>
-            <p>Your space to connect, contribute, and belong.</p>
-          </footer>
+          <div className="settings-mobile-nav">
+            <label htmlFor="settings-category">Explore settings</label>
+            <SettingsMobileNavigation />
+          </div>
+          <div id="settings-content" className="settings-content" tabIndex={-1}>
+            <header className="settings-page-heading">
+              <span className="settings-eyebrow">
+                {term
+                  ? "A quicker way there"
+                  : active
+                    ? "Your preferences"
+                    : "Your account"}
+              </span>
+              <h1 ref={headingRef} tabIndex={-1}>
+                {term ? "Find your setting" : active?.label || "Settings"}
+              </h1>
+              <p>
+                {term
+                  ? `Results for “${search.trim()}”`
+                  : active
+                    ? PAGE_NOTES[active.key] || active.description
+                    : "Manage your account, privacy and preferences."}
+              </p>
+            </header>
+            {term ? (
+              <div className="settings-search-results">
+                <p className="settings-result-count" role="status">
+                  {results.length}{" "}
+                  {results.length === 1 ? "category" : "categories"} found
+                </p>
+                {results.length ? (
+                  <SettingsSection>
+                    {results.map((category) => (
+                      <Link
+                        className="settings-search-result"
+                        key={category.key}
+                        to={category.path}
+                        onClick={() => setSearch("")}
+                      >
+                        <category.icon size={20} />
+                        <span>
+                          <strong>{category.label}</strong>
+                          <small>{category.description}</small>
+                        </span>
+                        <ChevronRight size={17} />
+                      </Link>
+                    ))}
+                  </SettingsSection>
+                ) : (
+                  <div className="settings-empty">
+                    <Search size={28} />
+                    <h2>No settings found</h2>
+                    <p>Try “theme”, “messages”, or “text size”.</p>
+                    <button
+                      className="settings-button"
+                      onClick={() => {
+                        setSearch("");
+                        searchRef.current?.focus();
+                      }}
+                    >
+                      Clear search
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : null}
+            <div hidden={Boolean(term)}>
+              <Outlet />
+            </div>
+          </div>
         </div>
       </div>
-    </div></div>
+    </div>
   );
 }
 
@@ -644,71 +612,19 @@ function SettingsMobileNavigation() {
 function Settings() {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
-  const { theme } = useTheme();
   const [loggingOut, setLoggingOut] = useState(false);
-  const privacy = normalizePrivacy(profile);
   async function handleLogout() {
     setLoggingOut(true);
     try {
       await logout();
+      navigate("/login", { replace: true });
     } catch {
       toast.error("Could not sign out. Please try again.");
       setLoggingOut(false);
     }
   }
-  const featured = [
-    {
-      key: "appearance",
-      kicker: "SET THE MOOD",
-      title: "Find your light.",
-      description: "A look that feels like you.",
-      status: `${theme === "system" ? "System" : theme === "dark" ? "Dark" : "Light"} theme`,
-      icon: Sun,
-    },
-    {
-      key: "privacy",
-      kicker: "YOUR CIRCLE, YOUR CALL",
-      title: "Connect on your terms.",
-      description: "Choose who can reach you.",
-      status: `${privacy.account === "private" ? "Private" : "Public"} account`,
-      icon: ShieldCheck,
-    },
-    {
-      key: "notifications",
-      kicker: "A LITTLE LESS NOISE",
-      title: "Tune your buzz.",
-      description: "Make every notification count.",
-      status: "Manage notifications",
-      icon: Bell,
-    },
-  ];
   return (
     <div className="settings-overview">
-      <section className="settings-welcome">
-        <div>
-          <span className="settings-eyebrow">Small changes. Better days.</span>
-          <h2>
-            Make yourself
-            <br />
-            right at home.
-          </h2>
-          <p>
-            From a quieter feed to a softer glow,
-            <br className="settings-wide-only" /> the little things are yours to
-            choose.
-          </p>
-          <Link to="/settings/appearance">
-            Make it yours <ArrowUpRight size={17} />
-          </Link>
-        </div>
-        <div className="settings-bee-scene" aria-hidden="true">
-          <span className="settings-orbit settings-orbit-one" />
-          <span className="settings-orbit settings-orbit-two" />
-          <span className="settings-flower">&#10035;</span>
-          <img src={beeStill} alt="" width="280" height="187" />
-          <span className="settings-bee-caption">a place to bee yourself</span>
-        </div>
-      </section>
       <section className="settings-profile-strip" aria-label="Your profile">
         {profile?.photoURL || user?.photoURL ? (
           <img src={profile?.photoURL || user?.photoURL || ""} alt="" />
@@ -731,35 +647,6 @@ function Settings() {
           Edit profile <ArrowUpRight size={15} />
         </Link>
       </section>
-      <div className="settings-section-heading">
-        <h2>Start with your everyday</h2>
-        <span>A few things that make a difference</span>
-      </div>
-      <div className="settings-feature-grid">
-        {featured.map((item) => (
-          <Link
-            to={`/settings/${item.key}`}
-            className={`settings-feature settings-feature-${item.key}`}
-            key={item.key}
-          >
-            <div className="settings-feature-top">
-              <item.icon size={22} />
-              <ArrowUpRight size={18} />
-            </div>
-            <span className="settings-eyebrow">{item.kicker}</span>
-            <h3>{item.title}</h3>
-            <p>{item.description}</p>
-            <span className="settings-feature-status">
-              {item.status}
-              <ChevronRight size={14} />
-            </span>
-          </Link>
-        ))}
-      </div>
-      <div className="settings-section-heading">
-        <h2>Everything in its place</h2>
-        <span>Explore all settings</span>
-      </div>
       <div className="settings-directory">
         {NAV_GROUPS.map((group) => (
           <section key={group.label}>
@@ -822,9 +709,29 @@ function AccountSettings() {
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [emailSuccess, setEmailSuccess] = useState(false);
+  const [verificationAddress, setVerificationAddress] = useState("");
+  const [contactEmail, setContactEmail] = useState(user?.email || "");
   const [passwordSuccess, setPasswordSuccess] = useState(false);
   const isPasswordProvider =
     user?.providerData?.some((p) => p.providerId === "password") ?? false;
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      if (!user || typeof user.reload !== "function") return;
+      try {
+        await reload(user);
+        if (active) setContactEmail(user.email || "");
+      } catch {
+        /* Current account details stay visible while offline. */
+      }
+    };
+    void refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refresh);
+    };
+  }, [user]);
 
   useEffect(() => {
     setPrivacy(normalizePrivacy(profile));
@@ -854,7 +761,7 @@ function AccountSettings() {
       setEmailError("Please enter a valid email address.");
       return;
     }
-    if (newEmail === user.email) {
+    if (newEmail.toLowerCase() === user.email?.toLowerCase()) {
       setEmailError("New email must be different from current email.");
       return;
     }
@@ -869,11 +776,14 @@ function AccountSettings() {
         emailForm.password,
       );
       await reauthenticateWithCredential(user, credential);
-      await updateEmail(user, newEmail);
+      await verifyBeforeUpdateEmail(user, newEmail);
+      setVerificationAddress(newEmail);
       setEmailSuccess(true);
       setShowEmailForm(false);
       setEmailForm({ newEmail: "", password: "" });
-      toast.success("Email updated successfully");
+      toast.success(
+        "Verification email sent. Open your new inbox to finish the change.",
+      );
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code || "";
       if (
@@ -903,6 +813,10 @@ function AccountSettings() {
     }
     if (passwordForm.next.length < 6) {
       setPasswordError("New password must be at least 6 characters.");
+      return;
+    }
+    if (passwordForm.next === passwordForm.current) {
+      setPasswordError("Choose a different new password.");
       return;
     }
     if (passwordForm.next !== passwordForm.confirm) {
@@ -975,7 +889,7 @@ function AccountSettings() {
           <SettingRow
             icon={Mail}
             title="Email"
-            subtitle={user?.email || "No email linked"}
+            subtitle={contactEmail || "No email linked"}
           >
             {isPasswordProvider ? (
               <button
@@ -985,6 +899,9 @@ function AccountSettings() {
                 aria-expanded={showEmailForm}
                 aria-controls="settings-email-form"
                 onClick={() => {
+                  if (showEmailForm)
+                    setEmailForm({ newEmail: "", password: "" });
+                  setPasswordForm({ current: "", next: "", confirm: "" });
                   setShowEmailForm(!showEmailForm);
                   setShowPasswordForm(false);
                   setEmailError("");
@@ -1040,21 +957,16 @@ function AccountSettings() {
                 type="submit"
                 disabled={Boolean(savingKey)}
               >
-                {savingKey === "email" ? "Updating..." : "Update email"}
+                {savingKey === "email" ? "Sending…" : "Send verification email"}
               </button>
             </form>
           )}
           {emailSuccess && (
             <p className="settings-feedback" role="status">
-              Email updated successfully.
+              Verification sent to {verificationAddress}. Your email changes
+              after you verify that address.
             </p>
           )}
-          <PlannedRow
-            icon={Phone}
-            title="Phone"
-            subtitle={user?.phoneNumber || "No phone number linked"}
-            note={user?.phoneNumber ? "Linked" : "Coming soon"}
-          />
           <SettingRow
             icon={KeyRound}
             title="Password"
@@ -1072,6 +984,9 @@ function AccountSettings() {
                 aria-expanded={showPasswordForm}
                 aria-controls="settings-password-form"
                 onClick={() => {
+                  if (showPasswordForm)
+                    setPasswordForm({ current: "", next: "", confirm: "" });
+                  setEmailForm({ newEmail: "", password: "" });
                   setShowPasswordForm(!showPasswordForm);
                   setShowEmailForm(false);
                   setPasswordError("");
@@ -1222,6 +1137,7 @@ function AccountSettings() {
 const MESSAGE_OPTIONS: { value: MessagePrivacy; label: string }[] = [
   { value: "everyone", label: "Everyone" },
   { value: "followers", label: "Followers" },
+  { value: "following", label: "Following" },
   { value: "mutuals", label: "Mutuals" },
   { value: "nobody", label: "Nobody" },
 ];
@@ -1341,23 +1257,21 @@ function PrivacySettings() {
             />
           </SettingRow>
 
-          <OptionRow
-            icon={Tag}
-            title="Tags"
-            subtitle="Controls tagging in posts and comments. Shares your Mentions preference."
-            disabled={Boolean(savingKey)}
-            options={INTERACTION_OPTIONS}
-            value={privacy.mentions}
-            onChange={(tags) =>
-              updatePrivacy({ ...privacy, mentions: tags }, "tags")
-            }
-          />
           <SettingRow
             icon={MapPin}
-            title="Location sharing"
-            subtitle="Control whether your posts can include location data."
+            title="Use saved location"
+            subtitle="Add your saved location to new posts by default. You can still choose a place manually on each post."
           >
-            <span className="settings-badge">Off by default</span>
+            <Switch
+              checked={privacy.locationSharing === true}
+              disabled={Boolean(savingKey)}
+              onClick={() =>
+                void updatePrivacy(
+                  { ...privacy, locationSharing: !privacy.locationSharing },
+                  "location",
+                )
+              }
+            />
           </SettingRow>
         </SettingsSection>
       </section>
@@ -1407,35 +1321,21 @@ function SecuritySettings() {
           )}
         </SettingsSection>
       </section>
-      <section>
-        <SectionTitle title="Additional protection" />
-        <SettingsSection>
-          <PlannedRow
-            icon={Lock}
-            title="Two-factor authentication"
-            subtitle="An extra verification step when you sign in."
-          />
-          <PlannedRow
-            icon={Fingerprint}
-            title="Passkeys"
-            subtitle="Sign in with your device's fingerprint, face, or screen lock."
-          />
-          <PlannedRow
-            icon={Laptop}
-            title="Devices"
-            subtitle="Review and manage the devices signed in to your account."
-          />
-          <PlannedRow
-            icon={Shield}
-            title="Login activity"
-            subtitle="Review recent sign-ins to your account."
-          />
-        </SettingsSection>
-      </section>
-      <p className="settings-note">
-        Additional protection features are not available yet. If you use Google
-        to sign in, you can manage sign-in protection in your Google account.
-      </p>
+      <SignInActivity />
+      {!isPasswordProvider && (
+        <p className="settings-note">
+          Manage two-step verification and passkeys in your{" "}
+          <a
+            href="https://myaccount.google.com/security"
+            target="_blank"
+            rel="noreferrer"
+            className="settings-inline-link"
+          >
+            Google account security <ArrowUpRight size={12} />
+          </a>
+          .
+        </p>
+      )}
     </div>
   );
 }
@@ -1446,7 +1346,13 @@ function SecuritySettings() {
 /* eslint-disable react-hooks/set-state-in-effect */
 
 type NotificationKey =
-  "likes" | "comments" | "reHives" | "mentions" | "follows" | "messages";
+  | "enabled"
+  | "likes"
+  | "comments"
+  | "reHives"
+  | "mentions"
+  | "follows"
+  | "messages";
 
 const NOTIFICATION_LABELS: { key: NotificationKey; label: string }[] = [
   { key: "likes", label: "Likes" },
@@ -1463,6 +1369,7 @@ function NotificationsSettings() {
   const [notificationPrefs, setNotificationPrefs] = useState<
     Record<NotificationKey, boolean>
   >({
+    enabled: true,
     likes: true,
     comments: true,
     reHives: true,
@@ -1472,29 +1379,19 @@ function NotificationsSettings() {
   });
 
   useEffect(() => {
-    setNotificationPrefs((current) => ({
-      ...current,
+    setNotificationPrefs(() => ({
+      enabled: true,
+      likes: true,
+      comments: true,
+      reHives: true,
+      mentions: true,
+      follows: true,
+      messages: true,
       ...((profile?.notificationPreferences || {}) as Partial<
         Record<NotificationKey, boolean>
       >),
     }));
   }, [profile]);
-
-  async function handleEnableNotifications() {
-    if (!user) return;
-    setSavingKey("push");
-    try {
-      await enablePushNotifications(user.uid);
-    } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Could not enable notifications.";
-      toast.error(message);
-    } finally {
-      setSavingKey("");
-    }
-  }
 
   async function updateNotificationPreference(
     key: NotificationKey,
@@ -1528,9 +1425,18 @@ function NotificationsSettings() {
           <SettingRow
             icon={Bell}
             title="In-app notifications"
-            subtitle="Alert channels Hivez creates for your account."
+            subtitle="Create new alerts inside Hivez. Existing alerts are kept. Push delivery is managed separately below."
           >
-            <span className="settings-badge">On</span>
+            <Switch
+              checked={notificationPrefs.enabled !== false}
+              disabled={Boolean(savingKey)}
+              onClick={() =>
+                void updateNotificationPreference(
+                  "enabled",
+                  notificationPrefs.enabled === false,
+                )
+              }
+            />
           </SettingRow>
           {NOTIFICATION_LABELS.map((item) => (
             <SettingRow
@@ -1541,7 +1447,9 @@ function NotificationsSettings() {
             >
               <Switch
                 checked={notificationPrefs[item.key] !== false}
-                disabled={Boolean(savingKey)}
+                disabled={
+                  Boolean(savingKey) || notificationPrefs.enabled === false
+                }
                 onClick={() =>
                   updateNotificationPreference(
                     item.key,
@@ -1557,32 +1465,7 @@ function NotificationsSettings() {
       <section className="space-y-2.5">
         <SectionTitle title="Delivery channels" />
         <SettingsSection>
-          <SettingRow
-            icon={Bell}
-            title="Push notifications"
-            subtitle="Enable device alerts for Hivez activity."
-          >
-            <button
-              type="button"
-              onClick={() => void handleEnableNotifications()}
-              disabled={Boolean(savingKey)}
-              className="settings-button"
-            >
-              {savingKey === "push" ? "Enabling..." : "Enable"}
-            </button>
-          </SettingRow>
-          <PlannedRow
-            icon={Bell}
-            title="Email notifications"
-            subtitle="Receive activity digests by email."
-            note="Coming soon"
-          />
-          <PlannedRow
-            icon={Bell}
-            title="SMS notifications"
-            subtitle="Receive important alerts by text message."
-            note="Coming soon"
-          />
+          <PushNotificationControl />
         </SettingsSection>
       </section>
     </div>
@@ -1642,7 +1525,8 @@ function ContentPreferencesSettings() {
       console.error("Failed to save preference:", error);
       toast.error("Could not save preferences.");
       const previous = profile?.preferences as
-        Record<string, unknown> | undefined;
+        | Record<string, unknown>
+        | undefined;
       if (key === "topics")
         setSelectedTopics(
           Array.isArray(previous?.topics) ? (previous.topics as string[]) : [],
@@ -1700,9 +1584,9 @@ function ContentPreferencesSettings() {
         <SettingsSection>
           <OptionRow
             icon={Eye}
-            title="Sensitive content"
+            title="Sensitive media"
             disabled={savingPreference}
-            subtitle="How posts the author flagged as sensitive appear to you."
+            subtitle="Show, blur or hide photos and videos marked sensitive. Post text remains visible."
             options={[
               { value: "show" as SensitiveContentPreference, label: "Show" },
               { value: "blur" as SensitiveContentPreference, label: "Blur" },
@@ -1717,14 +1601,14 @@ function ContentPreferencesSettings() {
       <section className="space-y-2.5">
         <SectionTitle title="Topics" />
         <p className="settings-section-description">
-          Choose the subjects you care about. Your selections are saved to your
-          profile.
+          Choose subjects to prioritise matching posts in your feed.
         </p>
         <SettingsSection>
           <div className="settings-choice-grid">
             {TOPICS.map((topic) => (
               <button
                 key={topic}
+                aria-label={topic}
                 aria-pressed={selectedTopics.includes(topic)}
                 disabled={savingPreference}
                 type="button"
@@ -1741,13 +1625,14 @@ function ContentPreferencesSettings() {
       <section className="space-y-2.5">
         <SectionTitle title="Interests" />
         <p className="settings-section-description">
-          What brings you to the community? Pick as many as you like.
+          These interests also help order your feed. Pick as many as you like.
         </p>
         <SettingsSection>
           <div className="settings-choice-grid">
             {INTERESTS.map((interest) => (
               <button
                 key={interest}
+                aria-label={interest}
                 aria-pressed={selectedInterests.includes(interest)}
                 disabled={savingPreference}
                 type="button"
@@ -1797,7 +1682,19 @@ function ReadingPreview() {
   );
 }
 function AppearanceSettings() {
-  const { theme, setTheme, reducedMotion, setReducedMotion } = useTheme();
+  const {
+    theme,
+    setTheme,
+    appearanceTheme,
+    resolvedTheme,
+    reducedMotion,
+    setReducedMotion,
+    themeDetails,
+    setThemeDetails,
+    themeEffects,
+    setThemeEffect,
+  } = useTheme();
+  const edition = getAppearanceTheme(appearanceTheme);
   const themes = [
     {
       value: "light" as const,
@@ -1820,16 +1717,18 @@ function AppearanceSettings() {
   ];
   return (
     <div className="space-y-6">
+      <ThemeStudio />
       <section>
-        <SectionTitle title="Choose your atmosphere" />
+        <SectionTitle title="Find your light" />
         <SettingsSection>
           <div className="settings-row">
             <div>
               <p className="settings-row-title">
-                A different light. The same hive.
+                Every theme. From morning to midnight.
               </p>
               <p className="settings-row-description">
-                Find your comfortable corner, from morning to midnight.
+                Use your favourite edition in light, dark, or your device's
+                mode.
               </p>
             </div>
           </div>
@@ -1850,6 +1749,18 @@ function AppearanceSettings() {
                   className="settings-theme-preview"
                   data-theme={item.value}
                   aria-hidden="true"
+                  style={{
+                    ...themePreviewStyle(
+                      edition[
+                        item.value === "system" ? resolvedTheme : item.value
+                      ],
+                    ),
+                    ...(item.value === "system"
+                      ? {
+                          background: `linear-gradient(110deg, ${edition.light.bg} 50%, ${edition.dark.bg} 50%)`,
+                        }
+                      : {}),
+                  }}
                 >
                   <span className="settings-mini-sidebar">
                     <i />
@@ -1891,6 +1802,42 @@ function AppearanceSettings() {
         <SettingsSection>
           <SettingRow
             icon={Sparkles}
+            title="Theme details"
+            subtitle="Pause all theme extras together. Your individual choices below stay saved."
+          >
+            <Switch
+              checked={themeDetails}
+              onClick={() => setThemeDetails(!themeDetails)}
+            />
+          </SettingRow>
+          {THEME_EFFECTS.map((effect) => (
+            <SettingRow
+              key={effect.key}
+              icon={
+                effect.key === "taps"
+                  ? Fingerprint
+                  : effect.key === "loaders"
+                    ? Activity
+                    : effect.key === "illustrations"
+                      ? Eye
+                      : effect.key === "transitions"
+                        ? Sun
+                        : Sparkles
+              }
+              title={effect.title}
+              subtitle={effect.description}
+            >
+              <Switch
+                checked={themeEffects[effect.key]}
+                disabled={!themeDetails}
+                onClick={() =>
+                  setThemeEffect(effect.key, !themeEffects[effect.key])
+                }
+              />
+            </SettingRow>
+          ))}
+          <SettingRow
+            icon={Sparkles}
             title="Reduce motion"
             subtitle="Keep things still by minimizing interface animations."
           >
@@ -1902,8 +1849,8 @@ function AppearanceSettings() {
         </SettingsSection>
       </section>
       <p className="settings-note">
-        Appearance preferences are saved on this device. Choose System to follow
-        your device's light and dark schedule.
+        Effect choices apply to all editions and are saved on this device.
+        Choose System to follow your device's light and dark schedule.
       </p>
     </div>
   );
@@ -1956,11 +1903,7 @@ function AccessibilitySettings() {
 // LANGUAGE   (consolidated from LanguageSettings.tsx)
 // ============================================================
 
-const LANGUAGES = [
-  { code: "en-US", label: "English (US)", available: true },
-  { code: "hi-IN", label: "हिन्दी (Hindi)", available: false },
-  { code: "ta-IN", label: "தமிழ் (Tamil)", available: false },
-];
+const LANGUAGES = [{ code: "en-US", label: "English (US)", available: true }];
 
 function LanguageSettings() {
   const { user, profile } = useAuth();
@@ -1999,8 +1942,7 @@ function LanguageSettings() {
   return (
     <div className="space-y-6">
       <p className="settings-note">
-        Choose your display language. English (US) is currently supported; more
-        languages are on the way.
+        Hivez is currently available in English (US).
       </p>
       <section>
         <SectionTitle title="Display language" />
@@ -2042,11 +1984,9 @@ function LanguageSettings() {
 // ============================================================
 
 function DataSettings() {
-  const { user } = useAuth();
   const [clearing, setClearing] = useState(false);
   const [confirmCache, setConfirmCache] = useState(false);
   const [cacheRevision, setCacheRevision] = useState(0);
-  const [exporting, setExporting] = useState(false);
   const [usage, setUsage] = useState<{
     localStorage: string;
     estimated: string;
@@ -2084,98 +2024,14 @@ function DataSettings() {
     }
   }
 
-  async function handleExportData() {
-    if (!user) return;
-    setExporting(true);
-    try {
-      const followsData: { followers: unknown[]; following: unknown[] } = {
-        followers: [],
-        following: [],
-      };
-      const exportData: Record<string, unknown> = {
-        exportedAt: new Date().toISOString(),
-        profile: null,
-        posts: [] as unknown[],
-        comments: [] as unknown[],
-        follows: followsData,
-        settings: {} as Record<string, unknown>,
-      };
-      const profileSnap = await getDoc(doc(db, "users", user.uid));
-      if (profileSnap.exists()) {
-        const p = profileSnap.data();
-        exportData.profile = {
-          displayName: p.displayName,
-          username: p.username,
-          bio: p.bio,
-          photoURL: p.photoURL,
-          verified: p.verified,
-          followers: p.followers,
-          following: p.following,
-          posts: p.posts,
-          createdAt: p.createdAt,
-        };
-        exportData.settings = {
-          privacy: p.privacy,
-          notificationPreferences: p.notificationPreferences,
-          preferences: p.preferences,
-        };
-      }
-      const postsSnap = await getDocs(
-        query(collection(db, "posts"), where("uid", "==", user.uid)),
-      );
-      exportData.posts = postsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      const commentsSnap = await getDocs(
-        query(collection(db, "comments"), where("uid", "==", user.uid)),
-      );
-      exportData.comments = commentsSnap.docs.map((d) => ({
-        id: d.id,
-        ...d.data(),
-      }));
-      const followersSnap = await getDocs(
-        collection(db, "users", user.uid, "followers"),
-      );
-      const followingSnap = await getDocs(
-        collection(db, "users", user.uid, "following"),
-      );
-      followsData.followers = followersSnap.docs.map((d) => d.data());
-      followsData.following = followingSnap.docs.map((d) => d.data());
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `hivez-data-${user.uid}-${Date.now()}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      toast.success("Data export downloaded");
-    } catch (error) {
-      console.error("Failed to export data:", error);
-      toast.error("Could not export data. Please try again.");
-    } finally {
-      setExporting(false);
-    }
-  }
-
   return (
     <div className="space-y-6">
+      <AccountBackupPanel
+        onRestored={() => setCacheRevision((revision) => revision + 1)}
+      />
       <section className="space-y-2.5">
-        <SectionTitle title="Your data" />
+        <SectionTitle title="On this device" />
         <SettingsSection>
-          <SettingRow
-            icon={Download}
-            title="Download data"
-            subtitle="Get an export of your posts, comments, profile and settings as JSON."
-          >
-            <button
-              type="button"
-              onClick={() => void handleExportData()}
-              disabled={exporting}
-              className="settings-button"
-            >
-              {exporting ? "Exporting..." : "Export"}
-            </button>
-          </SettingRow>
           <SettingRow
             icon={Database}
             title="Data usage"
@@ -2286,12 +2142,14 @@ function ConfirmationDialog({
   );
 }
 function DeleteAccountSettings() {
+  const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
   const [confirming, setConfirming] = useState(false);
   async function handleConfirm() {
     setLoggingOut(true);
     try {
       await logout();
+      navigate("/login", { replace: true });
     } catch {
       toast.error("Could not sign out. Please try again.");
       setLoggingOut(false);
@@ -2300,28 +2158,11 @@ function DeleteAccountSettings() {
   return (
     <div className="space-y-6">
       <p className="settings-note">
-        Your account and contributions matter. Account deactivation and
-        permanent deletion are not available in the app yet. Contact Hivez
-        support if you need your account permanently removed.
+        Sign out of this browser while keeping your account and data. Account
+        deletion and deactivation are not currently available in Hivez.
       </p>
       <section>
-        <SectionTitle title="Know your options" />
-        <SettingsSection>
-          <PlannedRow
-            icon={User}
-            title="Deactivate account"
-            subtitle="Temporarily hiding your profile and posts is not available yet."
-          />
-          <PlannedRow
-            icon={Trash2}
-            title="Delete account"
-            subtitle="Permanent account removal requires help from Hivez support."
-            note="Contact support"
-          />
-        </SettingsSection>
-      </section>
-      <section>
-        <SectionTitle title="Just need a break?" />
+        <SectionTitle title="This browser" />
         <SettingsSection>
           <SettingRow
             icon={LogOut}

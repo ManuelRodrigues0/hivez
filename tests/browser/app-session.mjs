@@ -295,9 +295,16 @@ export async function openAppSession({
   height = 1000,
   theme = "light",
   camera = false,
+  hasTouch = false,
+  reducedMotion = true,
+  preservePreferences = false,
+  setupContext,
+  credentials,
 } = {}) {
   const browser = await chromium.launch({
-    args: camera ? ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] : [],
+    args: camera
+      ? ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]
+      : [],
     executablePath:
       process.env.HIVEZ_CHROME_PATH ||
       "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -306,21 +313,36 @@ export async function openAppSession({
     permissions: camera ? ["camera", "microphone"] : [],
     viewport: { width, height },
     colorScheme: theme,
+    hasTouch,
   });
   const evidence = { errors: [], console: [], blocked: [], failed: [] };
-  await context.addInitScript((theme) => {
-    localStorage.setItem("hivez-theme", theme);
-    localStorage.setItem("hivez-reduced-motion", "true");
-    localStorage.setItem(
-      "hivez.manual-location",
-      JSON.stringify({
-        latitude: 19.076,
-        longitude: 72.8777,
-        city: "Mumbai",
-        label: "Mumbai",
-      }),
-    );
-  }, theme);
+  await context.addInitScript(
+    (preferences) => {
+      if (
+        !preferences.preservePreferences ||
+        !localStorage.getItem("hivez-theme")
+      )
+        localStorage.setItem("hivez-theme", preferences.theme);
+      if (
+        !preferences.preservePreferences ||
+        !localStorage.getItem("hivez-reduced-motion")
+      )
+        localStorage.setItem(
+          "hivez-reduced-motion",
+          String(preferences.reducedMotion),
+        );
+      localStorage.setItem(
+        "hivez.manual-location",
+        JSON.stringify({
+          latitude: 19.076,
+          longitude: 72.8777,
+          city: "Mumbai",
+          label: "Mumbai",
+        }),
+      );
+    },
+    { theme, reducedMotion, preservePreferences },
+  );
   await context.route("**/*", async (route) => {
     const url = new URL(route.request().url());
     if (
@@ -357,6 +379,7 @@ export async function openAppSession({
     }
     return route.continue();
   });
+  await setupContext?.(context);
   const page = await context.newPage();
   page.on("pageerror", (e) => evidence.errors.push(e.message));
   page.on("console", (m) => {
@@ -370,8 +393,8 @@ export async function openAppSession({
     }),
   );
   await page.goto(origin + "/login", { waitUntil: "domcontentloaded" });
-  await page.getByLabel("Email address", { exact: true }).fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByLabel("Email address", { exact: true }).fill(credentials?.email || email);
+  await page.getByLabel("Password", { exact: true }).fill(credentials?.password || password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(origin + "/", { timeout: 30000 });
   await page.locator(".app-shell").waitFor({ timeout: 30000 });

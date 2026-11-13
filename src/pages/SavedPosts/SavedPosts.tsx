@@ -5,6 +5,7 @@ import { ArrowLeft, Bookmark, ShieldX } from "lucide-react";
 
 import FeedCard from "@/components/feed/FeedCard";
 import HivezLoader from "@/components/common/HivezLoader";
+import ThemeVignette from "@/components/appearance/ThemeVignette";
 import { useAuth } from "@/context/AuthContext";
 import { listenToUserSavedPosts } from "@/services/savedPosts";
 import { listenToPostsByIds } from "@/services/rehives";
@@ -74,7 +75,7 @@ export default function SavedPosts() {
 
         {postIds.length === 0 ? (
           <div className="rounded-2xl border border-[#1c1d1a]/10 bg-white p-10 text-center shadow-xs dark:border-neutral-800/90 dark:bg-[#121212]">
-            <Bookmark size={32} className="mx-auto mb-3 text-[#3d654c]/50 dark:text-[#f2c14e]/50" />
+            <ThemeVignette fallback={<Bookmark size={32} className="mx-auto mb-3 text-[#3d654c]/50 dark:text-[#f2c14e]/50" />}/>
             <h2 className="text-sm font-black text-[#1c1d1a] dark:text-white">Nothing saved yet</h2>
             <p className="mx-auto mt-1 max-w-xs text-xs leading-5 text-[#1c1d1a]/55 dark:text-neutral-400">
               Tap the bookmark icon on any post to keep it here. Saved posts are visible only to you.

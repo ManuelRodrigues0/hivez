@@ -1,0 +1,19 @@
+[
+  {
+    "name": "awwwards-button",
+    "url": "https://www.awwwards.com/inspiration/download-button-interaction-art-tech-report-2023",
+    "status": 200,
+    "title": "Download Button Interaction - Awwwards",
+    "videos": 14,
+    "played": true,
+    "playback": {
+      "time": 2.4313,
+      "paused": false
+    }
+  },
+  {
+    "name": "codrops-clicks",
+    "url": "https://tympanus.net/Development/ClickEffects/",
+    "error": "locator.scrollIntoViewIfNeeded: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.cbutton--effect-ilinka').first()\u001b[22m\n"
+  }
+]

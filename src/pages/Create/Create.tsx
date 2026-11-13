@@ -34,7 +34,7 @@ import { verifyReportEvidence, type ReportVerificationResult } from "@/services/
 import HiveSearch from "@/components/hiveSearch/HiveSearch";
 import { buildHiveRegistry, intelAnalyzeIssue, intelAssistDescription, type HiveRegistryEntry } from "@/services/omnirouteIntel";
 import { categoryFromHive, createProvisionalHive, isNewIssueCategory } from "@/services/hives";
-import { visibilityForProfile } from "@/services/privacy";
+import { normalizePrivacy, visibilityForProfile } from "@/services/privacy";
 
 type ReportStep = "category" | "media" | "verify" | "location" | "details" | "preview";
 
@@ -69,8 +69,8 @@ function CreateWorkspace() {
   const [caption, setCaption] = useState(textContent || "");
   const [posting, setPosting] = useState(false);
   const [category, setCategory] = useState(COMMUNITIES[0].id);
-  const [location, setLocation] = useState("");
-  const [locationSnapshot, setLocationSnapshot] = useState<LocationSnapshot | null>(userLocation.location);
+  const [location, setLocation] = useState(() => normalizePrivacy(profileCtx).locationSharing && userLocation.location ? locationLabel(userLocation.location) : "");
+  const [locationSnapshot, setLocationSnapshot] = useState<LocationSnapshot | null>(() => normalizePrivacy(profileCtx).locationSharing ? userLocation.location : null);
   const [mutedVideos, setMutedVideos] = useState<Set<number>>(new Set());
   const [sensitivePost, setSensitivePost] = useState(false);
 
@@ -639,7 +639,7 @@ function CreateWorkspace() {
     visibility={visibilityForProfile(profileCtx)}
     caption={caption} onCaption={setCaption}
     category={category} onCategory={setCategory}
-    location={location} onLocation={setLocation}
+    location={location} onLocation={value => { setLocation(value); setLocationSnapshot(null); }}
     locationSummary={locationSnapshot ? locationLabel(locationSnapshot, location) : "Optional. Coordinates help neighbours find this on the map."}
     onLocationBlur={applyManualCoordinates} onDetect={detectReportLocation} locationBusy={locationBusy}
     sensitive={sensitivePost} onSensitive={setSensitivePost}
@@ -795,7 +795,7 @@ function CreateWorkspace() {
               <p className="mt-2 text-sm text-muted-foreground">Use your current location or type an area. Coordinates help this report appear on the Hivez map.</p>
               <div className="mt-5 flex flex-col gap-3">
                 <div className="flex gap-2">
-                  <input type="text" aria-label="Report location" placeholder="Area, city or lat,lng" value={location} onChange={(event) => setLocation(event.target.value)} onBlur={applyManualCoordinates} className="min-w-0 flex-1 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-foreground outline-none transition focus:border-primary/50" />
+                  <input type="text" aria-label="Report location" placeholder="Area, city or lat,lng" value={location} onChange={(event) => { setLocation(event.target.value); setLocationSnapshot(null); }} onBlur={applyManualCoordinates} className="min-w-0 flex-1 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-foreground outline-none transition focus:border-primary/50" />
                   <button type="button" onClick={detectReportLocation} className="inline-flex items-center gap-2 rounded-2xl border border-border px-4 text-sm font-semibold">
                     {locationBusy ? <Loader2 size={16} className="animate-spin" /> : <LocateFixed size={16} />}
                     Detect

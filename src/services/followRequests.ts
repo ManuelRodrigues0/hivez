@@ -11,7 +11,9 @@ import {
   where,
 } from "firebase/firestore";
 
-import { db } from "@/firebase/firebase";
+import { auth, db } from "@/firebase/firebase";
+import { normalizePrivacy } from "@/services/privacy";
+import { isBlockedBetween } from "@/services/blocks";
 import type { TimestampLike } from "@/types/timestamp";
 
 export interface FollowRequest {
@@ -23,6 +25,8 @@ export interface FollowRequest {
 }
 
 export async function createFollowRequest(requesterId: string, targetId: string) {
+  if (requesterId === targetId || auth.currentUser?.uid !== requesterId) throw new Error("Sign in to follow this account.");
+  if (await isBlockedBetween(requesterId, targetId)) throw new Error("You can't follow this account.");
   const requestRef = doc(db, "followRequests", `${requesterId}_${targetId}`);
   const followRef = doc(db, "follows", `${requesterId}_${targetId}`);
 
@@ -46,13 +50,17 @@ export async function createFollowRequest(requesterId: string, targetId: string)
 }
 
 export async function createPublicFollow(requesterId: string, targetId: string) {
+  if (requesterId === targetId || auth.currentUser?.uid !== requesterId) throw new Error("Sign in to follow this account.");
+  if (await isBlockedBetween(requesterId, targetId)) throw new Error("You can't follow this account.");
   const followRef = doc(db, "follows", `${requesterId}_${targetId}`);
   const followerRef = doc(db, "users", targetId, "followers", requesterId);
   const followingRef = doc(db, "users", requesterId, "following", targetId);
   const requestRef = doc(db, "followRequests", `${requesterId}_${targetId}`);
 
   await runTransaction(db, async (tx) => {
-    const followSnap = await tx.get(followRef);
+    const [followSnap, targetSnap] = await Promise.all([tx.get(followRef), tx.get(doc(db,"users",targetId))]);
+    if (!targetSnap.exists()) throw new Error("This account is unavailable.");
+    if (normalizePrivacy(targetSnap.data()).account === "private") throw new Error("This account is private. Send a follow request first.");
     if (followSnap.exists()) return;
 
     const followData = {
@@ -71,6 +79,7 @@ export async function createPublicFollow(requesterId: string, targetId: string) 
 }
 
 export async function acceptFollowRequest(requesterId: string, targetId: string) {
+  if (auth.currentUser?.uid !== targetId) throw new Error("Only this account can accept its follow requests.");
   const requestRef = doc(db, "followRequests", `${requesterId}_${targetId}`);
   const followRef = doc(db, "follows", `${requesterId}_${targetId}`);
   const followerRef = doc(db, "users", targetId, "followers", requesterId);

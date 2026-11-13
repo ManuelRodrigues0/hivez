@@ -1,0 +1,25 @@
+{
+  "origin": "http://localhost:5173",
+  "results": [
+    {
+      "name": "Minecraft has a light and dark voxel UI and responsive controls",
+      "status": "passed"
+    },
+    {
+      "name": "Real touch emulation triggers Minecraft effects and cleanup",
+      "status": "passed"
+    }
+  ],
+  "evidence": {
+    "errors": [],
+    "console": [],
+    "blocked": [],
+    "failed": []
+  },
+  "touch": {
+    "errors": [],
+    "console": [],
+    "blocked": [],
+    "failed": []
+  }
+}

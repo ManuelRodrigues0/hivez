@@ -1,7 +1,6 @@
 import PostActions from "@/components/feed/PostActions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { getDocs } from "firebase/firestore";
 import {
   BadgeCheck,
   Flame,
@@ -17,7 +16,7 @@ import ExploreGrid from "@/components/search/ExploreGrid";
 import { useAuth } from "@/context/AuthContext";
 import { useLiveProfiles } from "@/hooks/useLiveProfile";
 import type { FeedPost } from "@/components/feed/Feed";
-import { recentPostsQuery } from "@/services/feedRanking";
+import { getAccessiblePosts, listenToAccessiblePosts } from "@/services/accessiblePosts";
 import { filterVisiblePosts, searchUsers, type SearchableUser } from "@/services/privacy";
 import PageIntro from "@/components/layout/PageIntro";
 
@@ -35,6 +34,7 @@ export default function SearchPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<number | null>(null);
   const searchRunRef = useRef(0);
+  const stopAudience = useRef<(() => void) | null>(null);
 
   const liveProfileIds = useMemo(
     () =>
@@ -52,6 +52,7 @@ export default function SearchPage() {
     inputRef.current?.focus();
     return () => {
       if (debounceRef.current) window.clearTimeout(debounceRef.current);
+      stopAudience.current?.();
     };
   }, []);
 
@@ -59,6 +60,8 @@ export default function SearchPage() {
     async (q: string) => {
       const trimmed = q.trim().toLowerCase();
       const runId = ++searchRunRef.current;
+      stopAudience.current?.();
+      stopAudience.current=null;
       if (!trimmed) {
         setUsers([]);
         setPosts([]);
@@ -70,12 +73,10 @@ export default function SearchPage() {
       try {
         const [matchedUsers, postsSnapshot] = await Promise.all([
           searchUsers(trimmed, user?.uid, 20),
-          getDocs(recentPostsQuery()),
+          getAccessiblePosts({viewerId:user?.uid}),
         ]);
 
-        const candidates = postsSnapshot.docs.map((postDoc) => ({
-          ...(postDoc.data() as Omit<FeedPost, "id">), id: postDoc.id,
-        }));
+        const candidates = postsSnapshot;
         const visiblePosts = await filterVisiblePosts(user?.uid, candidates);
         const matchedPosts = visiblePosts.filter((post) => {
           const caption = (post.caption || "").toLowerCase();
@@ -86,6 +87,10 @@ export default function SearchPage() {
         if (runId !== searchRunRef.current) return;
         setUsers(matchedUsers);
         setPosts(matchedPosts.slice(0, 30));
+        stopAudience.current=listenToAccessiblePosts({viewerId:user?.uid},live=>{
+          if(runId !== searchRunRef.current) return;
+          setPosts(live.filter(post=>(post.caption || "").toLowerCase().includes(trimmed) || (post.hashtags || []).some(tag=>tag.toLowerCase().replace(/^#/,"")===trimmed.replace(/^#/,""))).slice(0,30));
+        },()=>{if(runId===searchRunRef.current)setPosts([]);});
       } catch (err) {
         console.error("Search error:", err);
         if (runId === searchRunRef.current) {
@@ -107,6 +112,7 @@ export default function SearchPage() {
   }
 
   function clearSearch() {
+    stopAudience.current?.();
     searchRunRef.current += 1;
     setQueryText("");
     setUsers([]);

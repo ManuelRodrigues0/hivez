@@ -1,0 +1,14 @@
+{
+  "status": "existing export failed",
+  "evidence": {
+    "errors": [],
+    "console": [
+      {
+        "type": "error",
+        "text": "Failed to export data: FirebaseError: \nfalse for 'list' @ L374"
+      }
+    ],
+    "blocked": [],
+    "failed": []
+  }
+}

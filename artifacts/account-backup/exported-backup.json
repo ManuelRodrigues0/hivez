@@ -1,0 +1,368 @@
+{
+  "format": "hivez-backup",
+  "version": 1,
+  "ownerUid": "JWK05pQuwlHmyAa1u5EQfd9aPXIW",
+  "exportedAt": "2026-10-27T18:50:18.660Z",
+  "content": {
+    "profile": {
+      "uid": "JWK05pQuwlHmyAa1u5EQfd9aPXIW",
+      "displayName": "Alex Morgan",
+      "username": "alexlocal",
+      "photoURL": "/avatars/1958311d-8559-4a64-9203-dc3fb355a8d6.jpg",
+      "bio": "Local emulator test profile. Small steps for a better neighbourhood.",
+      "displayNameLower": "alex morgan",
+      "usernameLower": "alexlocal",
+      "profileCompleted": true,
+      "privacy": {
+        "account": "public",
+        "messages": "everyone",
+        "mentions": "everyone",
+        "comments": "everyone",
+        "discoverable": true
+      },
+      "accountPrivacy": "public",
+      "isPrivate": false,
+      "verified": false,
+      "posts": 1,
+      "followers": 0,
+      "following": 0,
+      "isAdmin": true,
+      "createdAt": {
+        "__hivezType": "timestamp",
+        "seconds": 1767225600,
+        "nanoseconds": 0
+      }
+    },
+    "posts": [
+      {
+        "id": "backup-photo",
+        "data": {
+          "uid": "JWK05pQuwlHmyAa1u5EQfd9aPXIW",
+          "username": "alexlocal",
+          "displayName": "Alex Morgan",
+          "photoURL": "/avatars/1958311d-8559-4a64-9203-dc3fb355a8d6.jpg",
+          "verified": false,
+          "category": "waste",
+          "visibility": "public",
+          "sensitive": false,
+          "likes": 0,
+          "comments": 0,
+          "shares": 0,
+          "reHives": 0,
+          "saves": 0,
+          "createdAt": {
+            "__hivezType": "timestamp",
+            "seconds": 1770111906,
+            "nanoseconds": 123000000
+          },
+          "caption": "Backup photo test",
+          "mediaType": "image",
+          "mediaUrl": "/auth/people-together.jpg",
+          "mediaUrls": [
+            "/auth/people-together.jpg"
+          ],
+          "mediaItems": [
+            {
+              "url": "/auth/people-together.jpg",
+              "type": "image",
+              "muted": false
+            }
+          ]
+        }
+      },
+      {
+        "id": "backup-report",
+        "data": {
+          "uid": "JWK05pQuwlHmyAa1u5EQfd9aPXIW",
+          "username": "alexlocal",
+          "displayName": "Alex Morgan",
+          "photoURL": "/avatars/1958311d-8559-4a64-9203-dc3fb355a8d6.jpg",
+          "verified": false,
+          "category": "waste",
+          "visibility": "public",
+          "sensitive": false,
+          "likes": 0,
+          "comments": 0,
+          "shares": 0,
+          "reHives": 0,
+          "saves": 0,
+          "createdAt": {
+            "__hivezType": "timestamp",
+            "seconds": 1770111906,
+            "nanoseconds": 123000000
+          },
+          "caption": "Backup report test",
+          "mediaType": "image",
+          "mediaUrl": "/auth/shared-street.jpg",
+          "postType": "photo_report",
+          "issueCategory": "garbage",
+          "verificationStatus": "verified",
+          "aiVerification": {
+            "finalDecision": "VERIFIED"
+          }
+        }
+      },
+      {
+        "id": "backup-text",
+        "data": {
+          "uid": "JWK05pQuwlHmyAa1u5EQfd9aPXIW",
+          "username": "alexlocal",
+          "displayName": "Alex Morgan",
+          "photoURL": "/avatars/1958311d-8559-4a64-9203-dc3fb355a8d6.jpg",
+          "verified": false,
+          "category": "waste",
+          "visibility": "public",
+          "sensitive": false,
+          "likes": 0,
+          "comments": 0,
+          "shares": 0,
+          "reHives": 0,
+          "saves": 0,
+          "createdAt": {
+            "__hivezType": "timestamp",
+            "seconds": 1770111906,
+            "nanoseconds": 123000000
+          },
+          "caption": "Backup text test",
+          "mediaType": "text",
+          "mediaUrl": ""
+        }
+      },
+      {
+        "id": "local-help",
+        "data": {
+          "caption": "A small hello from your corner of Hivez. Sharing ideas, finding common ground, and making things a little better together.\n\nLocal emulator test content.",
+          "category": "street-lights",
+          "mediaUrl": "",
+          "mediaType": "text",
+          "likes": 1,
+          "comments": 0,
+          "uid": "JWK05pQuwlHmyAa1u5EQfd9aPXIW",
+          "displayName": "Alex Morgan",
+          "username": "alexlocal",
+          "photoURL": "/avatars/1958311d-8559-4a64-9203-dc3fb355a8d6.jpg",
+          "verified": false,
+          "shares": 0,
+          "saves": 0,
+          "reHives": 0,
+          "visibility": "public",
+          "sensitive": false,
+          "hashtags": [
+            "community"
+          ],
+          "createdAt": {
+            "__hivezType": "timestamp",
+            "seconds": 1793119812,
+            "nanoseconds": 693000000
+          },
+          "location": "Mumbai",
+          "locationSnapshot": {
+            "latitude": 19.076,
+            "longitude": 72.8777,
+            "geohash": "10908_25288",
+            "city": "Mumbai",
+            "label": "Mumbai"
+          }
+        }
+      }
+    ],
+    "comments": [
+      {
+        "id": "backup-own-reply",
+        "data": {
+          "uid": "JWK05pQuwlHmyAa1u5EQfd9aPXIW",
+          "username": "alexlocal",
+          "displayName": "Alex Morgan",
+          "photoURL": "",
+          "text": "A reply on my photo",
+          "parentId": null,
+          "depth": 0,
+          "createdAt": {
+            "__hivezType": "timestamp",
+            "seconds": 1770111906,
+            "nanoseconds": 123000000
+          }
+        },
+        "postId": "backup-photo"
+      },
+      {
+        "id": "backup-parent",
+        "data": {
+          "uid": "JWK05pQuwlHmyAa1u5EQfd9aPXIW",
+          "username": "alexlocal",
+          "displayName": "Alex Morgan",
+          "photoURL": "",
+          "text": "backup-parent",
+          "parentId": null,
+          "depth": 0,
+          "likes": 0,
+          "createdAt": {
+            "__hivezType": "timestamp",
+            "seconds": 1770111906,
+            "nanoseconds": 123000000
+          }
+        },
+        "postId": "local-cleanup"
+      },
+      {
+        "id": "backup-reply",
+        "data": {
+          "uid": "JWK05pQuwlHmyAa1u5EQfd9aPXIW",
+          "username": "alexlocal",
+          "displayName": "Alex Morgan",
+          "photoURL": "",
+          "text": "backup-reply",
+          "parentId": "backup-parent",
+          "depth": 1,
+          "likes": 0,
+          "createdAt": {
+            "__hivezType": "timestamp",
+            "seconds": 1770111906,
+            "nanoseconds": 123000000
+          }
+        },
+        "postId": "local-cleanup"
+      }
+    ],
+    "savedPosts": [
+      {
+        "id": "JWK05pQuwlHmyAa1u5EQfd9aPXIW_local-cleanup",
+        "data": {
+          "userId": "JWK05pQuwlHmyAa1u5EQfd9aPXIW",
+          "postId": "local-cleanup",
+          "postAuthorId": "local-neighbour-one",
+          "createdAt": {
+            "__hivezType": "timestamp",
+            "seconds": 1770111906,
+            "nanoseconds": 123000000
+          }
+        }
+      }
+    ],
+    "reHives": [
+      {
+        "id": "JWK05pQuwlHmyAa1u5EQfd9aPXIW_local-street",
+        "data": {
+          "userId": "JWK05pQuwlHmyAa1u5EQfd9aPXIW",
+          "postId": "local-street",
+          "postAuthorId": "local-neighbour-two",
+          "createdAt": {
+            "__hivezType": "timestamp",
+            "seconds": 1770111906,
+            "nanoseconds": 123000000
+          }
+        }
+      }
+    ],
+    "conversations": [
+      {
+        "id": "local-chat",
+        "data": {
+          "participants": [
+            "JWK05pQuwlHmyAa1u5EQfd9aPXIW",
+            "local-neighbour-one"
+          ],
+          "participantProfiles": {
+            "JWK05pQuwlHmyAa1u5EQfd9aPXIW": {
+              "uid": "JWK05pQuwlHmyAa1u5EQfd9aPXIW",
+              "displayName": "Alex Morgan",
+              "username": "alexlocal",
+              "photoURL": "/avatars/1958311d-8559-4a64-9203-dc3fb355a8d6.jpg",
+              "bio": "Local emulator test profile. Small steps for a better neighbourhood."
+            },
+            "local-neighbour-one": {
+              "uid": "local-neighbour-one",
+              "displayName": "Sam Rivera",
+              "username": "samrivera",
+              "photoURL": "/avatars/319cd5c2-5426-45ff-a2c8-700d41b25e97.jpg",
+              "bio": "Synthetic local test neighbour. Here to lend a hand."
+            }
+          },
+          "lastMessage": "Good things happen together. Local test conversation.",
+          "lastMessageAt": {
+            "__hivezType": "timestamp",
+            "seconds": 1793127012,
+            "nanoseconds": 709000000
+          },
+          "lastMessageSenderId": "local-neighbour-one",
+          "unreadCounts": {
+            "JWK05pQuwlHmyAa1u5EQfd9aPXIW": 1
+          }
+        },
+        "messages": [
+          {
+            "id": "backup-sent",
+            "data": {
+              "senderId": "JWK05pQuwlHmyAa1u5EQfd9aPXIW",
+              "text": "My original sent message",
+              "messageType": "TEXT",
+              "readBy": [
+                "JWK05pQuwlHmyAa1u5EQfd9aPXIW"
+              ],
+              "createdAt": {
+                "__hivezType": "timestamp",
+                "seconds": 1770111906,
+                "nanoseconds": 123000000
+              }
+            }
+          },
+          {
+            "id": "local-message",
+            "data": {
+              "senderId": "local-neighbour-one",
+              "text": "Good things happen together. Local emulator conversation.",
+              "messageType": "TEXT",
+              "createdAt": {
+                "__hivezType": "timestamp",
+                "seconds": 1793127012,
+                "nanoseconds": 709000000
+              },
+              "readBy": [
+                "local-neighbour-one"
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "follows": {
+      "followers": [],
+      "following": [
+        {
+          "id": "JWK05pQuwlHmyAa1u5EQfd9aPXIW_local-neighbour-one",
+          "data": {
+            "followerId": "JWK05pQuwlHmyAa1u5EQfd9aPXIW",
+            "followingId": "local-neighbour-one",
+            "createdAt": {
+              "__hivezType": "timestamp",
+              "seconds": 1770111906,
+              "nanoseconds": 123000000
+            }
+          }
+        }
+      ]
+    },
+    "device": {
+      "hivez-theme": "light",
+      "hivez-appearance-theme": "minecraft",
+      "hivez-public-theme": "light",
+      "hivez-theme-details": "true",
+      "hivez-theme-effects": "{\"taps\":false,\"arrivals\":true,\"loaders\":false,\"illustrations\":true,\"accents\":true,\"transitions\":false}",
+      "hivez-font-size": "default",
+      "hivez-reduced-motion": "true",
+      "hivez-high-contrast": "false",
+      "hivez.manual-location": "{\"latitude\":19.076,\"longitude\":72.8777,\"city\":\"Mumbai\",\"label\":\"Mumbai\"}",
+      "hivez-local-chats:JWK05pQuwlHmyAa1u5EQfd9aPXIW": "[{\"id\":\"JWK05pQuwlHmyAa1u5EQfd9aPXIW_local-neighbour-one\",\"participants\":[\"JWK05pQuwlHmyAa1u5EQfd9aPXIW\",\"local-neighbour-one\"],\"participantProfiles\":{},\"lastMessage\":\"Local backup test\",\"lastMessageAt\":1700000000000}]",
+      "hivez-local-messages:JWK05pQuwlHmyAa1u5EQfd9aPXIW": "{\"JWK05pQuwlHmyAa1u5EQfd9aPXIW_local-neighbour-one\":[{\"id\":\"local-backup-message\",\"text\":\"Saved local message\",\"senderId\":\"JWK05pQuwlHmyAa1u5EQfd9aPXIW\",\"createdAt\":1700000000000}]}"
+    }
+  },
+  "notes": [
+    "Media files are referenced by their original URLs, not embedded. Keep the original files separately.",
+    "Followers, received messages, reactions and verification information are archived for reference; they are not replayed as other people's actions.",
+    "Comments on posts you can no longer access cannot be exported. Shared community projects and sign-in credentials are not part of this backup."
+  ],
+  "integrity": {
+    "algorithm": "SHA-256",
+    "digest": "e7ebb7c1c7a62dfddf63c8c0ee637416bcee1440b10009eebcb899c9fe1dec8d"
+  }
+}

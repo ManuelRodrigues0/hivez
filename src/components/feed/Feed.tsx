@@ -1,17 +1,16 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useRef, useState } from "react";
-import { onSnapshot } from "firebase/firestore";
+import { listenToAccessiblePosts } from "@/services/accessiblePosts";
 
 import HivezLoader from "../common/HivezLoader";
+import ThemeVignette from "@/components/appearance/ThemeVignette";
 import FeedCard from "./FeedCard";
 import type { PostMediaItem } from "./MediaGrid";
 import { useAuth } from "@/context/AuthContext";
 import { useUserLocation } from "@/context/LocationContext";
 import {
-  loadRankedFeed,
   loadFeedBundle,
   rankFeedPosts,
-  recentPostsQuery,
   type FeedContextBundle,
 } from "@/services/feedRanking";
 import type { LocationSnapshot } from "@/services/location";
@@ -57,10 +56,16 @@ interface FeedProps {
 }
 
 export default function Feed({ category, hashtag, onCommentClick }: FeedProps) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { location } = useUserLocation();
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [loading, setLoading] = useState(true);
+  const [feedError, setFeedError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const preferences = {
+    topics: profile?.preferences?.topics,
+    interests: profile?.preferences?.interests,
+  };
 
   // Ranking context reused to rank newly arriving posts without extra reads.
   const bundleRef = useRef<FeedContextBundle | null>(null);
@@ -73,38 +78,31 @@ export default function Feed({ category, hashtag, onCommentClick }: FeedProps) {
     user?.uid || "",
     location?.latitude ?? "",
     location?.longitude ?? "",
+    JSON.stringify(preferences),
+    retry,
   ].join("|");
 
-  // Initial ranked load (existing ranking pipeline, unchanged behaviour).
+  // Reuse one context load for the initial feed and later live re-ranking.
   useEffect(() => {
     let active = true;
     setLoading(true);
-
-    loadRankedFeed({ uid: user?.uid, location, category, hashtag })
-      .then(async (data) => {
+    setFeedError("");
+    loadFeedBundle({ uid: user?.uid, location, category, hashtag, preferences })
+      .then(async ({ bundle, recent }) => {
+        const visible = await filterVisiblePosts(user?.uid, recent);
         if (!active) return;
-        const visible = await filterVisiblePosts(user?.uid, data);
-        if (!active) return;
-        setPosts(visible);
+        bundleRef.current = bundle;
+        const ranked = rankFeedPosts(visible, bundle);
+        setPosts(ranked);
+        postsRef.current = ranked;
+      })
+      .catch(() => {
+        if (active)
+          setFeedError("Your feed couldn't be loaded. Please try again.");
       })
       .finally(() => {
         if (active) setLoading(false);
       });
-
-    return () => {
-      active = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contextKey]);
-
-  // Ranking bundle for incremental ranking of new posts. Firestore dedupes the
-  // identical queries issued by the initial load, so this adds no extra reads.
-  useEffect(() => {
-    let active = true;
-    loadFeedBundle({ uid: user?.uid, location, category, hashtag }).then((result) => {
-      if (!active) return;
-      bundleRef.current = result.bundle;
-    });
     return () => {
       active = false;
     };
@@ -125,12 +123,9 @@ export default function Feed({ category, hashtag, onCommentClick }: FeedProps) {
       !hashtag ||
       post.hashtags?.some((tag) => tag.toLowerCase() === hashtag.toLowerCase());
 
-    const unsubscribe = onSnapshot(
-      recentPostsQuery(category),
-      async (snapshot) => {
-        const live = snapshot.docs.map((docSnapshot) => ({
-          ...docSnapshot.data(), id: docSnapshot.id,
-        })) as FeedPost[];
+    const unsubscribe = listenToAccessiblePosts(
+      {viewerId:user?.uid,category},
+      async (live) => {
         const visibleLive = await filterVisiblePosts(user?.uid, live);
         if (!active) return;
 
@@ -148,10 +143,13 @@ export default function Feed({ category, hashtag, onCommentClick }: FeedProps) {
         setPosts(next);
         postsRef.current = next;
 
-        const hasNewPosts = visibleLive.some((post) => !currentIds.has(post.id) && matchesFeed(post));
+        const hasNewPosts = visibleLive.some(
+          (post) => !currentIds.has(post.id) && matchesFeed(post),
+        );
 
         if (hasNewPosts && bundleRef.current) {
-          if (rerankTimerRef.current) window.clearTimeout(rerankTimerRef.current);
+          if (rerankTimerRef.current)
+            window.clearTimeout(rerankTimerRef.current);
           rerankTimerRef.current = window.setTimeout(() => {
             rerankTimerRef.current = null;
             const bundle = bundleRef.current;
@@ -166,7 +164,7 @@ export default function Feed({ category, hashtag, onCommentClick }: FeedProps) {
       },
       (error) => {
         console.error("Feed listener failed:", error);
-      }
+      },
     );
 
     return () => {
@@ -187,12 +185,40 @@ export default function Feed({ category, hashtag, onCommentClick }: FeedProps) {
     );
   }
 
+  if (feedError)
+    return (
+      <div className="hv-feed-empty" role="alert">
+        <p>{feedError}</p>
+        <button
+          className="hv-button"
+          type="button"
+          onClick={() => setRetry((value) => value + 1)}
+        >
+          Try again
+        </button>
+      </div>
+    );
+
   if (!posts.length) {
     return (
       <div className="hv-feed-empty">
-        <MessageCircle size={25} strokeWidth={1.4} aria-hidden="true"/>
-        <h3>{category ? "Every hive starts somewhere." : "There’s room for your story."}</h3>
-        <p>{hashtag ? `No posts with #${hashtag} yet.` : category ? "No posts in this hive yet. Share a concern, an idea, or a little good news." : "No posts yet. Your neighbours’ reports and updates will appear here."}</p>
+        <ThemeVignette
+          fallback={
+            <MessageCircle size={25} strokeWidth={1.4} aria-hidden="true" />
+          }
+        />
+        <h3>
+          {category
+            ? "Every hive starts somewhere."
+            : "There’s room for your story."}
+        </h3>
+        <p>
+          {hashtag
+            ? `No posts with #${hashtag} yet.`
+            : category
+              ? "No posts in this hive yet. Share a concern, an idea, or a little good news."
+              : "No posts yet. Your neighbours’ reports and updates will appear here."}
+        </p>
       </div>
     );
   }
@@ -200,11 +226,7 @@ export default function Feed({ category, hashtag, onCommentClick }: FeedProps) {
   return (
     <div className="app-feed">
       {posts.map((post) => (
-        <FeedCard
-          key={post.id}
-          post={post}
-          onCommentClick={onCommentClick}
-        />
+        <FeedCard key={post.id} post={post} onCommentClick={onCommentClick} />
       ))}
     </div>
   );

@@ -1,0 +1,118 @@
+[
+  {
+    "name": "awwwards",
+    "url": "https://www.awwwards.com/",
+    "status": 200,
+    "title": "Awwwards - Website Awards - Best Web Design Trends",
+    "headings": [
+      "Site of the Day\n                                Oct 26, 2026\n                                Score 7.65 of 10",
+      "A24",
+      "Latest",
+      "Winners",
+      "Academy",
+      "Collections",
+      "Directory",
+      "Isadora Agency"
+    ],
+    "background": "rgb(248, 248, 248)",
+    "links": [
+      {
+        "label": "Visit Sotd.",
+        "url": "https://a24.raviklaassens.com/"
+      }
+    ]
+  },
+  {
+    "name": "spotify-design-award",
+    "url": "https://www.awwwards.com/sites/spotify-design",
+    "status": 200,
+    "title": "Spotify Design - Awwwards Honorable Mention",
+    "headings": [
+      "Honorable Mention - Oct 22, 2020",
+      "Spotify Design",
+      "Color Palette",
+      "Votes\n                                                    (15/87)"
+    ],
+    "background": "rgb(248, 248, 248)",
+    "links": [
+      {
+        "label": "Visit Site",
+        "url": "https://spotify.design/"
+      }
+    ]
+  },
+  {
+    "name": "spotify-design",
+    "url": "https://spotify.design/",
+    "status": 200,
+    "title": "Spotify - Web Player: Listen to Music, Podcasts, and Audiobooks Online",
+    "headings": [],
+    "background": "rgba(0, 0, 0, 0)",
+    "links": []
+  },
+  {
+    "name": "hello-kitty",
+    "url": "https://www.sanrio.com/collections/hello-kitty",
+    "status": 200,
+    "title": "Hello Kitty",
+    "headings": [
+      "Shopping Cart\n      0",
+      "Shopping Cart 0",
+      "Shopping Cart\n      0",
+      "Shopping Cart 0",
+      "Hello Kitty",
+      "Hello Kitty",
+      "Follow Hello Kitty on social media!",
+      "Cinnamoroll"
+    ],
+    "background": "rgba(0, 0, 0, 0)",
+    "links": []
+  },
+  {
+    "name": "batman",
+    "url": "https://www.dc.com/characters/batman",
+    "status": 200,
+    "title": "Batman | Official DC Character",
+    "headings": [
+      "Batman",
+      "",
+      "BATMAN'S ORIGIN",
+      "",
+      "BATMAN'S POWERS AND ABILITIES",
+      "",
+      "THE GOLDEN AGE (1939-1956)",
+      ""
+    ],
+    "background": "rgb(255, 255, 255)",
+    "links": []
+  },
+  {
+    "name": "spider-man",
+    "url": "https://www.playstation.com/en-us/games/marvels-spider-man-2/",
+    "status": 200,
+    "title": "Marvel's Spider-Man 2 - PS5 Exclusive | PlayStation (US)",
+    "headings": [
+      "Marvel's Spider-Man 2",
+      "BE GREATER. TOGETHER.",
+      "MARVEL'S SPIDER-MAN 2 KEY FEATURES",
+      "MARVEL'S SPIDER-MAN 2 KEY FEATURES",
+      "AVAILABLE ON PLAYSTATION STORE",
+      "Editions:",
+      "CALL ON OLD FRIENDS...",
+      "...TO HELP FIGHT NEW FOES"
+    ],
+    "background": "rgb(0, 0, 0)",
+    "links": []
+  },
+  {
+    "name": "linear",
+    "url": "https://linear.app/features/themes",
+    "status": 404,
+    "title": "Not found – Linear",
+    "headings": [
+      "Not found"
+    ],
+    "background": "rgb(8, 9, 10)",
+    "links": []
+  }
+]

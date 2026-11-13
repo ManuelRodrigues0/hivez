@@ -1,0 +1,92 @@
+[
+  {
+    "name": "awwwards-motion",
+    "url": "https://www.awwwards.com/websites/microinteractions/",
+    "status": 200,
+    "title": "Best Microinteractions websites | Web Design Inspiration",
+    "headings": [
+      "Microinteractions"
+    ],
+    "links": []
+  },
+  {
+    "name": "range-rak",
+    "url": "https://www.awwwards.com/inspiration/interactive-homepage-range-rak",
+    "status": 200,
+    "title": "Interactive Homepage - Awwwards",
+    "headings": [
+      "Interactive Homepage\n                                            from\n                        \n                            RANGE RAK",
+      "More inspiration"
+    ],
+    "links": [
+      {
+        "text": "View RANGE RAK",
+        "url": "https://www.awwwards.com/sites/range-rak"
+      }
+    ]
+  },
+  {
+    "name": "microinteractions",
+    "url": "https://microinteractions.dev/",
+    "status": 200,
+    "title": "Microinteraction Examples in CSS & JavaScript",
+    "headings": [
+      "Actions",
+      "Navigation",
+      "Toggles & choices",
+      "Values",
+      "Input",
+      "Disclosure",
+      "Feedback",
+      "Direct manipulation"
+    ],
+    "links": [
+      {
+        "text": "Chevron morph buttons",
+        "url": "https://microinteractions.dev/chevron-morph/"
+      },
+      {
+        "text": "Plucked underline",
+        "url": "https://microinteractions.dev/plucked-underline/"
+      },
+      {
+        "text": "Chevron morph buttons",
+        "url": "https://microinteractions.dev/chevron-morph/"
+      },
+      {
+        "text": "Plucked underline",
+        "url": "https://microinteractions.dev/plucked-underline/"
+      },
+      {
+        "text": "Chevron morph buttons",
+        "url": "https://microinteractions.dev/chevron-morph/"
+      },
+      {
+        "text": "Plucked underline",
+        "url": "https://microinteractions.dev/plucked-underline/"
+      }
+    ]
+  },
+  {
+    "name": "minecraft",
+    "url": "https://www.minecraft.net/en-us",
+    "error": "Error: page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://www.minecraft.net/en-us\nCall log:\n\u001b[2m  - navigating to \"https://www.minecraft.net/en-us\", waiting until \"domcontentloaded\"\u001b[22m\n"
+  },
+  {
+    "name": "kuromi",
+    "url": "https://www.sanrio.com/collections/kuromi",
+    "status": 200,
+    "title": "Kuromi",
+    "headings": [
+      "Shopping Cart\n      0",
+      "Shopping Cart 0",
+      "Shopping Cart\n      0",
+      "Shopping Cart 0",
+      "Kuromi",
+      "KUROMI",
+      "Cinnamoroll",
+      "Cinnamoroll"
+    ],
+    "links": []
+  }
+]

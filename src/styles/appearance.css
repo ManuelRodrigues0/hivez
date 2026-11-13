@@ -1,0 +1,131 @@
+/* Edition tokens are scoped to the signed-in workspace. Public palettes stay
+   independent; content media and the original bee are never recoloured. */
+html[data-hivez-theme]:not([data-hivez-theme="hivez"])
+  .hv-app.app-shell[data-app-theme] {
+  --hivez-bg: var(--edition-bg);
+  --hivez-surface: var(--edition-surface);
+  --hivez-surface-solid: var(--edition-surface);
+  --hivez-elevated: var(--edition-surface);
+  --hivez-surface-soft: var(--edition-soft);
+  --hivez-border: var(--edition-border);
+  --hivez-border-strong: var(--edition-muted);
+  --hivez-text: var(--edition-text);
+  --hivez-muted: var(--edition-muted);
+  --hivez-faint: var(--edition-muted);
+  --hivez-accent: var(--edition-accent);
+  --hivez-accent-strong: color-mix(
+    in srgb,
+    var(--edition-accent) 80%,
+    var(--edition-text)
+  );
+  --hv-on-accent: var(--edition-onAccent);
+  --hv-tint: color-mix(in srgb, var(--edition-accent) 12%, var(--edition-bg));
+  --hv-cover: color-mix(
+    in srgb,
+    var(--edition-accent) 13%,
+    var(--edition-soft)
+  );
+  --hv-honey: var(--edition-secondary);
+  --hv-warning-ink: var(--edition-accent);
+  --hivez-danger: light-dark(#ac303a, #ffaaa1);
+  color-scheme: light;
+}
+html[data-hivez-theme]:not([data-hivez-theme="hivez"])
+  .hv-app.app-shell[data-app-theme="dark"] {
+  color-scheme: dark;
+}
+html[data-hivez-theme]:not([data-hivez-theme="hivez"]):has(.hv-app)
+  :is(body, #root) {
+  background: var(--edition-bg);
+}
+html[data-hivez-theme]:not([data-hivez-theme="hivez"])
+  .hv-app
+  :is(.hv-topbar.app-desktop-header, .hv-mobile-topbar) {
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--edition-accent) 6%, var(--edition-bg)),
+    var(--edition-bg) 48%,
+    color-mix(in srgb, var(--edition-secondary) 5%, var(--edition-bg))
+  ) !important;
+  border-bottom-color: color-mix(
+    in srgb,
+    var(--edition-accent) 30%,
+    var(--edition-border)
+  );
+}
+.hv-edition-art {
+  position: absolute;
+  left: 8%;
+  bottom: -20px;
+  width: 110%;
+  opacity: 0.09;
+  pointer-events: none;
+  z-index: -1;
+  color: var(--hivez-accent);
+}
+.hv-edition-art .theme-artwork {
+  width: 100%;
+  height: auto;
+}
+html[data-hivez-theme]:not([data-hivez-theme="hivez"]) .hv-sidebar {
+  isolation: isolate;
+}
+html[data-hivez-theme]:not([data-hivez-theme="hivez"])
+  .hv-app
+  .hv-nav-link.is-active {
+  background: linear-gradient(
+    100deg,
+    var(--hv-tint),
+    color-mix(in srgb, var(--edition-secondary) 7%, var(--edition-bg))
+  ) !important;
+  box-shadow: inset 2px 0 var(--hivez-accent);
+}
+html[data-theme-accents="true"][data-hivez-theme="hello-kitty"]
+  .hv-app
+  .hv-nav-link.is-active {
+  border-radius: 15px 15px 15px 4px;
+}
+html[data-theme-accents="true"][data-hivez-theme="batman"]
+  .hv-app
+  :is(.hv-nav-link.is-active, .hv-button) {
+  border-radius: 4px;
+}
+html[data-theme-accents="true"][data-hivez-theme="matrix"]
+  .hv-app
+  :is(.hv-nav-link.is-active, .hv-button) {
+  border-radius: 3px;
+}
+html[data-theme-accents="true"][data-hivez-theme="spider-man"]
+  .hv-app
+  .hv-button {
+  box-shadow: 3px 3px 0
+    color-mix(in srgb, var(--edition-secondary) 60%, transparent);
+}
+html[data-hivez-theme]:not([data-hivez-theme="hivez"])
+  .hv-app
+  .hv-profile-cover:not(:has(> img)) {
+  background:
+    radial-gradient(
+      ellipse at 85% 0,
+      color-mix(in srgb, var(--edition-secondary) 28%, transparent),
+      transparent 65%
+    ),
+    var(--hv-cover);
+}
+html.high-contrast[data-hivez-theme] .hv-app.app-shell[data-app-theme] {
+  --hivez-muted: var(--hivez-text);
+  --hivez-faint: var(--hivez-text);
+  --hivez-border: var(--hivez-text);
+  --hivez-border-strong: var(--hivez-text);
+}
+.high-contrast .hv-edition-art {
+  display: none;
+}
+html[data-theme-accents="false"] .hv-edition-art {
+  display: none;
+}
+@media (forced-colors: active) {
+  .hv-edition-art {
+    display: none;
+  }
+}

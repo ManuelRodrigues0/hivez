@@ -1,0 +1,45 @@
+{
+  "origin": "http://localhost:5173",
+  "results": [
+    {
+      "name": "All thirteen editions have unique, working action and arrival signatures",
+      "status": "passed"
+    },
+    {
+      "name": "Action effects clean up, stay bounded and never intercept buttons",
+      "status": "passed"
+    },
+    {
+      "name": "Theme details can be disabled and the choice survives a reload",
+      "status": "passed"
+    },
+    {
+      "name": "Reduced motion, operating-system motion preference and high contrast suppress effects",
+      "status": "passed"
+    },
+    {
+      "name": "Keyboard demo keeps focus and text entry never triggers decoration",
+      "status": "passed"
+    },
+    {
+      "name": "Minecraft has a light and dark voxel UI and responsive controls",
+      "status": "passed"
+    },
+    {
+      "name": "Real touch emulation triggers Minecraft effects and cleanup",
+      "status": "passed"
+    }
+  ],
+  "evidence": {
+    "errors": [],
+    "console": [],
+    "blocked": [],
+    "failed": []
+  },
+  "touch": {
+    "errors": [],
+    "console": [],
+    "blocked": [],
+    "failed": []
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "origin": "http://localhost:5173",
+  "results": [
+    {
+      "name": "All thirteen theme loaders render and actually animate in the real preview",
+      "status": "passed"
+    },
+    {
+      "name": "Rebuilt Spider-Man and Aurora effects draw their complete geometry and clean up",
+      "status": "passed"
+    },
+    {
+      "name": "Motion preferences leave an accessible stationary loader and stop the original video",
+      "status": "passed"
+    },
+    {
+      "name": "Loader previews and focus controls fit small screens and both lighting modes",
+      "status": "passed"
+    },
+    {
+      "name": "Real pending Firebase reads show the selected loader and resolve into the themed empty state",
+      "status": "passed"
+    },
+    {
+      "name": "Composer focus ornament and ordinary post input remain functional",
+      "status": "passed"
+    }
+  ],
+  "evidence": {
+    "errors": [],
+    "console": [],
+    "blocked": [],
+    "failed": [
+      {
+        "url": "http://localhost:5173/assets/hivez-honeycomb-loader.webm",
+        "reason": "net::ERR_ABORTED"
+      }
+    ]
+  }
+}

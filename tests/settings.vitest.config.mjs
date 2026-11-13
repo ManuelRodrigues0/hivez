@@ -11,7 +11,7 @@ export default {
   },
   oxc: { jsx: { runtime: "automatic" } },
   test: {
-    include: ["tests/settings.test.tsx"],
+    include: ["tests/settings.test.tsx", "tests/account-backup.test.ts"],
     environment: "happy-dom",
     environmentOptions: { happyDOM: { url: "http://localhost:5173" } },
     setupFiles: ["tests/settings.setup.ts"],

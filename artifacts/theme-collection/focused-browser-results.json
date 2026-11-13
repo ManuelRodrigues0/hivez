@@ -1,0 +1,15 @@
+{
+  "origin": "http://localhost:5173",
+  "project": "demo-hivez-design",
+  "results": [
+    {
+      "name": "Theme switching fallback uses the edition palette and native transitions finish",
+      "status": "passed"
+    }
+  ],
+  "evidence": {
+    "errors": [],
+    "console": [],
+    "failed": []
+  }
+}

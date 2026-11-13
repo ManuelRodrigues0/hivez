@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AtSign, Heart, MessageCircle, Repeat2, UserPlus, Check, X, Megaphone, Bell, Sparkles } from "lucide-react";
 import HivezLoader from "@/components/common/HivezLoader";
+import ThemeVignette from "@/components/appearance/ThemeVignette";
 import { useNavigate } from "react-router-dom";
 import { deleteDoc, doc } from "firebase/firestore";
 import { db } from "@/firebase/firebase";
@@ -166,9 +167,9 @@ export default function Notifications() {
       <div className="w-full space-y-2.5 pb-16">
         {notifications.length === 0 ? (
           <div className="flex min-h-[40vh] flex-col items-center justify-center px-8 text-center rounded-2xl border border-[#1c1d1a]/10 bg-white dark:border-neutral-800/90 dark:bg-[#121212] p-8 shadow-xs">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f7f7f2] text-[#1c1d1a]/30 dark:bg-[#1a1a1a] dark:text-neutral-500 mb-3">
+            <ThemeVignette fallback={<div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f7f7f2] text-[#1c1d1a]/30 dark:bg-[#1a1a1a] dark:text-neutral-500 mb-3">
               <Sparkles size={24} />
-            </div>
+            </div>}/>
             <h2 className="text-sm font-bold text-[#1c1d1a] dark:text-white">No notifications yet</h2>
             <p className="mt-1 text-xs font-medium text-[#1c1d1a]/60 dark:text-neutral-400 max-w-xs">
               When citizens interact with your triage posts or send follow requests, they will show up right here.

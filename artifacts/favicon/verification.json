@@ -1,0 +1,45 @@
+{
+  "status": "passed",
+  "route": "/login",
+  "title": "Welcome back — Hivez",
+  "results": [
+    {
+      "url": "http://127.0.0.1:5173/favicon.ico?v=hivez-2",
+      "type": "image/x-icon",
+      "sizes": "16x16 32x32 48x48",
+      "status": 200,
+      "bytes": 2572
+    },
+    {
+      "url": "http://127.0.0.1:5173/favicon-32x32.png?v=hivez-2",
+      "type": "image/png",
+      "sizes": "32x32",
+      "status": 200,
+      "bytes": 867
+    },
+    {
+      "url": "http://127.0.0.1:5173/favicon.svg?v=hivez-2",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "status": 200,
+      "bytes": 236
+    },
+    {
+      "url": "http://127.0.0.1:5173/apple-touch-icon.png?v=hivez-2",
+      "type": "",
+      "sizes": "180x180",
+      "status": 200,
+      "bytes": 3830
+    }
+  ],
+  "dimensions": {
+    "/favicon-32x32.png": [
+      32,
+      32
+    ],
+    "/apple-touch-icon.png": [
+      180,
+      180
+    ]
+  }
+}

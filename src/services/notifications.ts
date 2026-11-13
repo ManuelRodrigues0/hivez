@@ -17,7 +17,14 @@ import { db } from "@/firebase/firebase";
 import { normalizePrivacy } from "@/services/privacy";
 import { timestampMillis, type TimestampLike } from "@/types/timestamp";
 
-export type NotificationType = "comment" | "like" | "follow" | "broadcast" | "rehive" | "mention" | "message";
+export type NotificationType =
+  | "comment"
+  | "like"
+  | "follow"
+  | "broadcast"
+  | "rehive"
+  | "mention"
+  | "message";
 type StoredNotificationType = NotificationType;
 
 export interface NotificationActor {
@@ -69,10 +76,15 @@ export async function createNotification({
 
   const recipientSnap = await getDoc(doc(db, "users", recipientId));
   const recipient = recipientSnap.data();
-  const notificationPrefs = (recipient?.notificationPreferences || {}) as Record<string, boolean>;
+  const notificationPrefs = (recipient?.notificationPreferences ||
+    {}) as Record<string, boolean>;
   const privacy = normalizePrivacy(recipient);
   const prefKey = type === "rehive" ? "reHives" : `${type}s`;
-  if (notificationPrefs[prefKey] === false) return;
+  if (
+    notificationPrefs.enabled === false ||
+    notificationPrefs[prefKey] === false
+  )
+    return;
   if (type === "mention" && privacy.mentions === "nobody") return;
 
   await addDoc(collection(db, "notifications"), {
@@ -95,11 +107,11 @@ export async function createNotification({
 export function listenToNotifications(
   uid: string,
   onNext: (notifications: NotificationDoc[]) => void,
-  onError?: (error: Error) => void
+  onError?: (error: Error) => void,
 ) {
   const q = query(
     collection(db, "notifications"),
-    where("recipientId", "==", uid)
+    where("recipientId", "==", uid),
   );
 
   return onSnapshot(
@@ -111,26 +123,28 @@ export function listenToNotifications(
             id: notificationDoc.id,
             ...(notificationDoc.data() as Omit<NotificationDoc, "id">),
           }))
-          .filter((notification) => isVisibleNotificationType(notification.type))
+          .filter((notification) =>
+            isVisibleNotificationType(notification.type),
+          )
           .sort((a, b) => {
             const aTime = timestampMillis(a.createdAt);
             const bTime = timestampMillis(b.createdAt);
             return bTime - aTime;
-          })
+          }),
       );
     },
-    onError
+    onError,
   );
 }
 
 export function listenToUnreadNotificationsCount(
   uid: string,
   onNext: (count: number) => void,
-  onError?: (error: Error) => void
+  onError?: (error: Error) => void,
 ) {
   const q = query(
     collection(db, "notifications"),
-    where("recipientId", "==", uid)
+    where("recipientId", "==", uid),
   );
 
   return onSnapshot(
@@ -139,11 +153,13 @@ export function listenToUnreadNotificationsCount(
       onNext(
         snapshot.docs.filter((notificationDoc) => {
           const notification = notificationDoc.data() as NotificationDoc;
-          return !notification.read && isVisibleNotificationType(notification.type);
-        }).length
+          return (
+            !notification.read && isVisibleNotificationType(notification.type)
+          );
+        }).length,
       );
     },
-    onError
+    onError,
   );
 }
 
@@ -154,7 +170,7 @@ export async function markNotificationRead(notificationId: string) {
 export async function markAllNotificationsRead(uid: string) {
   const q = query(
     collection(db, "notifications"),
-    where("recipientId", "==", uid)
+    where("recipientId", "==", uid),
   );
   const countSnapshot = await getCountFromServer(q);
   if (countSnapshot.data().count === 0) return;

@@ -2,12 +2,20 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useCallback,
 } from "react";
 import { flushSync } from "react-dom";
 import type { ReactNode } from "react";
+import { getAppearanceTheme, type ThemeId } from "@/theme/themes";
+import {
+  DEFAULT_THEME_EFFECTS,
+  readThemeEffects,
+  type ThemeEffect,
+  type ThemeEffects,
+} from "@/theme/effects";
 
 type Theme = "dark" | "light" | "system";
 export type PublicTheme = "light" | "forest" | "midnight";
@@ -18,6 +26,12 @@ interface ThemeContextType {
   resolvedTheme: "dark" | "light";
   toggleTheme: () => void;
   setTheme: (theme: Theme) => void;
+  appearanceTheme: ThemeId;
+  setAppearanceTheme: (theme: ThemeId) => void;
+  themeDetails: boolean;
+  setThemeDetails: (enabled: boolean) => void;
+  themeEffects: ThemeEffects;
+  setThemeEffect: (effect: ThemeEffect, enabled: boolean) => void;
   publicTheme: PublicTheme;
   cyclePublicTheme: () => void;
   fontSize: FontSize;
@@ -26,6 +40,7 @@ interface ThemeContextType {
   setReducedMotion: (reduced: boolean) => void;
   highContrast: boolean;
   setHighContrast: (high: boolean) => void;
+  reloadDevicePreferences: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextType>({
@@ -33,6 +48,12 @@ const ThemeContext = createContext<ThemeContextType>({
   resolvedTheme: "dark",
   toggleTheme: () => {},
   setTheme: () => {},
+  appearanceTheme: "hivez",
+  setAppearanceTheme: () => {},
+  themeDetails: true,
+  setThemeDetails: () => {},
+  themeEffects: DEFAULT_THEME_EFFECTS,
+  setThemeEffect: () => {},
   publicTheme: "forest",
   cyclePublicTheme: () => {},
   fontSize: "default",
@@ -41,6 +62,7 @@ const ThemeContext = createContext<ThemeContextType>({
   setReducedMotion: () => {},
   highContrast: false,
   setHighContrast: () => {},
+  reloadDevicePreferences: () => {},
 });
 
 const TRANSITION_DURATION = 520;
@@ -81,13 +103,14 @@ function ensureThemeTransitionElement() {
   return overlay;
 }
 
-function runFallbackWipe(theme: Theme) {
+function runFallbackWipe(theme: Theme, background?: string) {
   const { x, y, radius } = getOrigin();
   const overlay = ensureThemeTransitionElement();
   overlay.style.setProperty("--theme-x", `${x}px`);
   overlay.style.setProperty("--theme-y", `${y}px`);
   overlay.style.setProperty("--theme-r", `${radius}px`);
-  overlay.style.background = theme === "dark" ? "#050505" : "#f6f4ee";
+  overlay.style.background =
+    background || (theme === "dark" ? "#050505" : "#f6f4ee");
   overlay.classList.remove("is-active");
   void overlay.offsetWidth;
   overlay.classList.add("is-active");
@@ -99,6 +122,21 @@ function runFallbackWipe(theme: Theme) {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [systemTheme, setSystemTheme] = useState(getSystemTheme);
+  const [appearanceTheme, setAppearanceThemeState] = useState<ThemeId>(
+    () => getAppearanceTheme(localStorage.getItem("hivez-appearance-theme")).id,
+  );
+  const [themeDetails, setThemeDetails] = useState(
+    () => localStorage.getItem("hivez-theme-details") !== "false",
+  );
+  const [themeEffects, setThemeEffects] = useState(() =>
+    readThemeEffects(localStorage.getItem("hivez-theme-effects")),
+  );
+  const setThemeEffect = useCallback(
+    (effect: ThemeEffect, enabled: boolean) => {
+      setThemeEffects((previous) => ({ ...previous, [effect]: enabled }));
+    },
+    [],
+  );
   const [theme, setThemeState] = useState<Theme>(() => {
     const saved = localStorage.getItem("hivez-theme");
     return saved === "light" || saved === "dark" || saved === "system"
@@ -152,11 +190,29 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const resolvedTheme: "dark" | "light" =
     theme === "system" ? systemTheme : theme;
 
-  // Keep the DOM class + storage in sync
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const edition = getAppearanceTheme(appearanceTheme);
+    const palette = edition[resolvedTheme];
+    root.dataset.hivezTheme = edition.id;
+    root.dataset.themeMotif = edition.motif;
+    root.dataset.themeDetails = String(themeDetails);
+    root.dataset.themeAccents = String(themeDetails && themeEffects.accents);
+    for (const [key, value] of Object.entries(palette)) {
+      root.style.setProperty(`--edition-${key}`, value);
+    }
+    localStorage.setItem("hivez-appearance-theme", edition.id);
     localStorage.setItem("hivez-theme", theme);
+    localStorage.setItem("hivez-theme-details", String(themeDetails));
+    localStorage.setItem("hivez-theme-effects", JSON.stringify(themeEffects));
     applyThemeClass(resolvedTheme);
-  }, [theme, resolvedTheme]);
+  }, [appearanceTheme, resolvedTheme, theme, themeDetails, themeEffects]);
+
+  const setAppearanceTheme = useCallback((id: ThemeId) => {
+    const edition = getAppearanceTheme(id);
+    setAppearanceThemeState(edition.id);
+    setThemeState(edition.preferredMode);
+  }, []);
 
   // Apply font size
   useEffect(() => {
@@ -207,15 +263,49 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const setHighContrast = useCallback((high: boolean) => {
     setHighContrastState(high);
   }, []);
+  const reloadDevicePreferences = useCallback(() => {
+    const savedTheme = localStorage.getItem("hivez-theme");
+    if (
+      savedTheme === "dark" ||
+      savedTheme === "light" ||
+      savedTheme === "system"
+    )
+      setThemeState(savedTheme);
+    setAppearanceThemeState(
+      getAppearanceTheme(localStorage.getItem("hivez-appearance-theme")).id,
+    );
+    setThemeDetails(localStorage.getItem("hivez-theme-details") !== "false");
+    setThemeEffects(
+      readThemeEffects(localStorage.getItem("hivez-theme-effects")),
+    );
+    const publicPalette = localStorage.getItem("hivez-public-theme");
+    if (
+      publicPalette === "light" ||
+      publicPalette === "forest" ||
+      publicPalette === "midnight"
+    )
+      setPublicTheme(publicPalette);
+    const size = localStorage.getItem("hivez-font-size");
+    setFontSizeState(size === "small" || size === "large" ? size : "default");
+    setReducedMotionState(
+      localStorage.getItem("hivez-reduced-motion") === "true",
+    );
+    setHighContrastState(
+      localStorage.getItem("hivez-high-contrast") === "true",
+    );
+  }, []);
 
   const toggleTheme = () => {
     if (animating.current) return;
     // Toggle cycles: dark → light → (system if was system, otherwise dark)
-    const next: Theme = resolvedTheme === "dark" ? "light" : "dark";
+    const next: "dark" | "light" = resolvedTheme === "dark" ? "light" : "dark";
 
     const userReduced =
       window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      reducedMotion;
+      reducedMotion ||
+      !themeDetails ||
+      !themeEffects.transitions ||
+      highContrast;
     const startViewTransition = (
       document as Document & {
         startViewTransition?: (cb: () => void) => {
@@ -226,7 +316,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     ).startViewTransition?.bind(document);
 
     if (userReduced || !startViewTransition) {
-      if (!userReduced) runFallbackWipe(next);
+      if (!userReduced)
+        runFallbackWipe(next, getAppearanceTheme(appearanceTheme)[next].bg);
       setThemeState(next);
       return;
     }
@@ -261,10 +352,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       })
       .catch(() => {});
 
-    transition.finished.finally(() => {
+    const finishTransition = () => {
       root.classList.remove("theme-switching");
       animating.current = false;
-    });
+    };
+    // Interrupted transitions still release the switch; consume rejection too.
+    void transition.finished.then(finishTransition, finishTransition);
   };
 
   return (
@@ -274,6 +367,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         resolvedTheme,
         toggleTheme,
         setTheme,
+        appearanceTheme,
+        setAppearanceTheme,
+        themeDetails,
+        setThemeDetails,
+        themeEffects,
+        setThemeEffect,
         publicTheme,
         cyclePublicTheme,
         fontSize,
@@ -282,6 +381,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         setReducedMotion,
         highContrast,
         setHighContrast,
+        reloadDevicePreferences,
       }}
     >
       {children}

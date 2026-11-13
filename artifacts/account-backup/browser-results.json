@@ -1,0 +1,35 @@
+{
+  "origin": "http://localhost:5173",
+  "results": [
+    {
+      "name": "Actual export downloads a validated backup including nested replies, media, conversations and device choices",
+      "status": "passed"
+    },
+    {
+      "name": "Invalid, changed and foreign-account files are rejected before any cloud writes",
+      "status": "passed"
+    },
+    {
+      "name": "Round-trip restores missing posts, threaded comments, references, sent messages and local data without changing existing content",
+      "status": "passed"
+    },
+    {
+      "name": "Repeating the restore does not duplicate records, inflate save/ReHive counts or overwrite changed messages",
+      "status": "passed"
+    },
+    {
+      "name": "Selective restore skips unselected data and reports inaccessible originals honestly",
+      "status": "passed"
+    },
+    {
+      "name": "Mobile preview and actual restored photo/post views render without overflow",
+      "status": "passed"
+    }
+  ],
+  "evidence": {
+    "errors": [],
+    "console": [],
+    "blocked": [],
+    "failed": []
+  }
+}

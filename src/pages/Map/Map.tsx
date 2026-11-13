@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import HivezLoader from "@/components/common/HivezLoader";
 import type { FeedPost } from "@/components/feed/Feed";
 import { useUserLocation } from "@/context/LocationContext";
-import { loadPostsInBounds } from "@/services/mapPosts";
+import { listenPostsInBounds } from "@/services/mapPosts";
 import {
   formatDistance,
   locationLabel,
@@ -50,6 +50,12 @@ export default function MapPage() {
       Number.isFinite(lng)
     )
       return { latitude: lat, longitude: lng };
+    if (!userLocation.location && !params.get("lat") && !params.get("lng")) {
+      try {
+        const saved=JSON.parse(localStorage.getItem("hivez.last-map-center") || "null");
+        if(saved && Number.isFinite(saved.latitude) && Number.isFinite(saved.longitude)) return saved as GeoPointLike;
+      } catch { localStorage.removeItem("hivez.last-map-center"); }
+    }
     return userLocation.location || { latitude: 19.076, longitude: 72.8777 };
   }, [params, userLocation.location]);
   const [center, setCenter] = useState<GeoPointLike>(initialCenter);
@@ -80,37 +86,16 @@ export default function MapPage() {
     [center, zoom, viewport],
   );
 
+  const requestUserLocation=userLocation.requestLocation;
+  const savedUserLocation=userLocation.location;
   useEffect(() => {
-    if (params.get("lat") || params.get("lng") || userLocation.location) return;
-    void userLocation.requestLocation().then((detected) => {
+    if (params.get("lat") || params.get("lng") || savedUserLocation) return;
+    void requestUserLocation().then((detected) => {
       if (!detected) return;
       setCenter(detected);
       setQueryCenter(detected);
     });
-  }, [params, userLocation.location, userLocation.requestLocation]);
-
-  useEffect(() => {
-    const saved = localStorage.getItem("hivez.last-map-center");
-    if (
-      !saved ||
-      params.get("lat") ||
-      params.get("lng") ||
-      userLocation.location
-    )
-      return;
-    try {
-      const parsed = JSON.parse(saved) as GeoPointLike;
-      if (
-        Number.isFinite(parsed.latitude) &&
-        Number.isFinite(parsed.longitude)
-      ) {
-        setCenter(parsed);
-        setQueryCenter(parsed);
-      }
-    } catch {
-      localStorage.removeItem("hivez.last-map-center");
-    }
-  }, [params, userLocation.location]);
+  }, [params, savedUserLocation, requestUserLocation]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -132,19 +117,14 @@ export default function MapPage() {
   }, [center, dragging, zoom]);
 
   useEffect(() => {
-    let active = true;
-    loadPostsInBounds(bounds, queryCenter)
-      .then((next) => {
-        if (!active) return;
-        setPosts(next);
-        const selectedId = params.get("post");
-        if (selectedId)
-          setSelected(next.find((post) => post.id === selectedId) || null);
-      })
-      .finally(() => active && setLoading(false));
-    return () => {
-      active = false;
-    };
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset status for the new subscription
+    setLoading(true);
+    return listenPostsInBounds(bounds,queryCenter,next=>{
+      setPosts(next);
+      const selectedId=params.get("post");
+      setSelected(current => selectedId ? next.find(post=>post.id===selectedId)||null : current ? next.find(post=>post.id===current.id)||null : null);
+      setLoading(false);
+    },()=>{setPosts([]);setSelected(null);setLoading(false);});
   }, [bounds, params, queryCenter]);
 
   async function goToCurrentLocation() {
