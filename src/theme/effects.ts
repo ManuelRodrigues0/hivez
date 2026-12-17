@@ -8,7 +8,7 @@ export const THEME_EFFECTS = [
   {
     key: "arrivals",
     title: "Page arrivals",
-    description: "A brief welcome detail when you navigate to another page.",
+    description: "A brief line along the top when you navigate to another page.",
   },
   {
     key: "loaders",

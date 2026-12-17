@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import type { ThemeId } from "@/theme/themes";
 import ThemeScene from "./ThemeScene";
 import HivezTapSignature from "./HivezTapSignature";
+import MinecraftTapSignature from "./MinecraftTapSignature";
 
 const offsets = [
   [-36, -24],
@@ -17,6 +18,7 @@ const pieceStyle = (i: number, x = 0, y = 0) =>
 /** Small original vector responses, shared by actual actions and the demo. */
 export default function ThemeDetailGlyph({ theme }: { theme: ThemeId }) {
   if (theme === "hivez") return <HivezTapSignature />;
+  if (theme === "minecraft") return <MinecraftTapSignature />;
   if (theme === "spider-man" || theme === "aurora")
     return (
       <ThemeScene theme={theme} mode="detail" className="theme-detail-glyph" />
@@ -113,28 +115,6 @@ export default function ThemeDetailGlyph({ theme }: { theme: ThemeId }) {
             </text>
           ))}
         </g>
-      )}
-      {theme === "minecraft" && (
-        <>
-          {offsets.map(([x, y], i) => (
-            <g key={i} className="fx-block" style={pieceStyle(i, x, y)}>
-              <path
-                d="m80 70 12 7v14l-12 7-12-7V77Z"
-                fill={i % 2 ? "var(--edition-secondary)" : "currentColor"}
-              />
-              <path
-                d="m68 77 12 7 12-7m-12 7v14"
-                stroke="var(--edition-bg)"
-                strokeWidth="1.5"
-              />
-            </g>
-          ))}
-          <path
-            className="fx-pixel-spark"
-            d="M76 58h8v13h13v8H84v13h-8V79H63v-8h13Z"
-            fill="currentColor"
-          />
-        </>
       )}
       {theme === "matcha" && (
         <g className="fx-sprout" stroke="currentColor" strokeWidth="1.4">

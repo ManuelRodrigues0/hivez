@@ -31,6 +31,7 @@ import {
   Clock,
   Crown,
   Eye,
+  FileText,
   Flame,
   HandHeart,
   LayoutDashboard,
@@ -63,6 +64,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { toast } from "sonner";
 import HivezLoader from "@/components/common/HivezLoader.tsx";
 import EvidenceGallery from "@/components/volunteering/EvidenceGallery.tsx";
+import CivicComplaintSheet from "@/components/volunteering/CivicComplaintSheet";
 import MediaViewer, { detectMediaType } from "@/components/volunteering/MediaViewer.tsx";
 import { useAuth } from "@/context/AuthContext.tsx";
 import { useUserLocation } from "@/context/LocationContext.tsx";
@@ -70,6 +72,7 @@ import { db } from "@/firebase/firebase.ts";
 import { useLiveProfile, useLiveUserSummary } from "@/hooks/useLiveProfile.ts";
 import { formatDistance, haversineKm, normalizeLocation } from "@/services/location.ts";
 import { uploadToCloudinary } from "@/services/mediaUpload.ts";
+import { civicCategoryId, isCivicReportCategory } from "@/config/civicAuthorities";
 import {
   activateFallbackVerification,
   addActivityTask,
@@ -588,7 +591,7 @@ function Volunteering() {
           <h2 className="text-xl font-black tracking-tight text-zinc-950 dark:text-white">Volunteer groups</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {groups.map((group) => (
-              <div key={group.id} className="flex flex-col justify-between rounded-3xl border border-zinc-200/80 bg-white p-6 shadow-sm transition-all hover:shadow-md dark:border-neutral-800/80 dark:bg-zinc-950">
+              <div key={group.id} className="hv-motion-card flex flex-col justify-between rounded-3xl border border-zinc-200/80 bg-white p-6 shadow-sm transition-all hover:shadow-md dark:border-neutral-800/80 dark:bg-zinc-950">
                 <Link to={`/volunteer-group/${group.id}`} className="group block min-w-0 flex-1">
                   <h3 className="text-lg font-black text-zinc-950 group-hover:text-primary transition-colors dark:text-white">{group.name}</h3>
                   <p className="mt-2 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400 font-medium leading-relaxed">{group.description || group.location}</p>
@@ -598,7 +601,7 @@ function Volunteering() {
                   <button
                     disabled={busy || membershipIds.has(group.id)}
                     onClick={() => handleJoinGroup(group)}
-                    className="h-11 rounded-2xl border border-zinc-200 px-6 text-xs font-black uppercase tracking-wider text-zinc-900 transition hover:bg-zinc-900 hover:text-white disabled:opacity-60 dark:border-neutral-800 dark:text-white dark:hover:bg-white dark:hover:text-black shadow-2xs"
+                    className="hv-motion-press h-11 rounded-2xl border border-zinc-200 px-6 text-xs font-black uppercase tracking-wider text-zinc-900 transition hover:bg-zinc-900 hover:text-white disabled:opacity-60 dark:border-neutral-800 dark:text-white dark:hover:bg-white dark:hover:text-black shadow-2xs"
                   >
                     {membershipIds.has(group.id) ? "Joined group" : "Join group"}
                   </button>
@@ -1208,11 +1211,11 @@ function CommunityDetails() {
         {/* Action Buttons */}
         <div className="flex flex-wrap gap-3 pt-4">
           {!isMember ? (
-            <button onClick={handleJoinCommunity} disabled={busy} className="inline-flex h-12 items-center gap-2.5 rounded-2xl bg-primary px-8 text-sm font-black text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:scale-[1.02] disabled:opacity-60">
+            <button onClick={handleJoinCommunity} disabled={busy} className="hv-motion-press inline-flex h-12 items-center gap-2.5 rounded-2xl bg-primary px-8 text-sm font-black text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:scale-[1.02] disabled:opacity-60">
               <HandHeart size={18} /> Join community
             </button>
           ) : (
-            <button onClick={handleLeaveCommunity} disabled={busy || member?.role === "owner"} className="h-12 rounded-2xl border border-zinc-200 px-8 text-sm font-bold text-zinc-900 disabled:opacity-50 dark:border-neutral-800 dark:text-white">
+            <button onClick={handleLeaveCommunity} disabled={busy || member?.role === "owner"} className="hv-motion-press h-12 rounded-2xl border border-zinc-200 px-8 text-sm font-bold text-zinc-900 disabled:opacity-50 dark:border-neutral-800 dark:text-white">
               {member?.role === "owner" ? "Owner Access" : "Leave community"}
             </button>
           )}
@@ -2388,6 +2391,7 @@ function VolunteerGroupPage() {
   const [issues, setIssues] = useState<IssueCommunity[]>([]);
   const [activeTab, setActiveTab] = useState<VolunteerGroupTab>("About");
   const [busy, setBusy] = useState(false);
+  const [complaintOpen, setComplaintOpen] = useState(false);
   const [messageText, setMessageText] = useState("");
   const [announcementText, setAnnouncementText] = useState("");
   const [editing, setEditing] = useState(false);
@@ -2470,6 +2474,10 @@ function VolunteerGroupPage() {
   const isMember = Boolean(member);
   const isOwner = member?.role === "owner";
   const isManager = Boolean(member && ["owner", "organizer"].includes(member.role));
+  const civicIssues = useMemo(
+    () => issues.filter((issue) => isCivicReportCategory(civicCategoryId(issue))),
+    [issues],
+  );
 
   const linkedCommunityIds = useMemo(() => new Set(group?.issueIds || []), [group]);
   const linkable = useMemo(
@@ -2643,6 +2651,7 @@ function VolunteerGroupPage() {
   }
 
   return (
+    <>
     <div className="hv-group-page hv-route app-page max-w-6xl mx-auto px-4 py-8 space-y-8 selection:bg-primary/20">
       <header className="relative overflow-hidden rounded-[32px] border border-zinc-200/80 bg-white p-6 sm:p-8 shadow-sm backdrop-blur-2xl dark:border-neutral-800/80 dark:bg-[#121212]">
         <Link to="/volunteering" className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-zinc-500 hover:text-primary transition-colors">
@@ -2667,6 +2676,16 @@ function VolunteerGroupPage() {
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-3">
+            {civicIssues.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setComplaintOpen(true)}
+                className="inline-flex min-h-12 items-center gap-2 rounded-2xl border border-primary/25 bg-primary/10 px-4 text-xs font-bold text-primary transition hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <FileText size={16} aria-hidden="true" />
+                <span>Raise official complaint</span>
+              </button>
+            )}
             {isMember ? (
               <button onClick={handleLeave} disabled={busy || isOwner} className="h-12 rounded-2xl border border-zinc-200 px-6 text-xs font-black uppercase tracking-wider text-zinc-900 disabled:opacity-50 dark:border-neutral-800 dark:text-white">
                 {isOwner ? "Owner Access" : "Leave group"}
@@ -3030,6 +3049,13 @@ function VolunteerGroupPage() {
         )}
       </main>
     </div>
+    <CivicComplaintSheet
+      open={complaintOpen}
+      onClose={() => setComplaintOpen(false)}
+      group={group}
+      issues={civicIssues}
+    />
+    </>
   );
 }
 

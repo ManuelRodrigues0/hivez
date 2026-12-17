@@ -26,11 +26,15 @@ import {
   Heart,
   MessageCircle,
   Search,
-  Send,
   UserPlus,
   X,
   Sparkles,
+  SquarePen,
+  ArrowUp,
+  ArrowUpRight,
+  LoaderCircle,
 } from "lucide-react";
+import "./Chats.css";
 
 import { useAuth } from "@/context/AuthContext";
 import { useLiveProfiles } from "@/hooks/useLiveProfile";
@@ -96,6 +100,16 @@ function formatListTime(timestamp?: TimestampLike | null) {
   return date.toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
+function formatMessageDay(timestamp?: TimestampLike | null) {
+  const date = timestamp?.toDate?.();
+  if (!date) return "Today";
+  const today = new Date();
+  if (date.toDateString() === today.toDateString()) return "Today";
+  today.setDate(today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return "Yesterday";
+  return date.toLocaleDateString([], { month: "short", day: "numeric", ...(date.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) });
+}
+
 function localTimestamp(date = new Date()) {
   return {
     seconds: Math.floor(date.getTime() / 1000),
@@ -121,11 +135,23 @@ export default function Chats() {
   const [localChats, setLocalChats] = useState<ChatDoc[]>([]);
   const [selectedChatId, setSelectedChatId] = useState<string | null>(null);
   const [mobileThreadOpen, setMobileThreadOpen] = useState(false);
+  const [wideViewport, setWideViewport] = useState(() => window.innerWidth >= 768);
   const [messages, setMessages] = useState<MessageDoc[]>([]);
   const [localMessages, setLocalMessages] = useState<Record<string, MessageDoc[]>>({});
   const [draftChat, setDraftChat] = useState<ChatDoc | null>(null);
   const [pendingMessages, setPendingMessages] = useState<Record<string, MessageDoc[]>>({});
   const [messageText, setMessageText] = useState("");
+  const [conversationSearch, setConversationSearch] = useState("");
+  const [inboxFilter, setInboxFilter] = useState<"all" | "unread">("all");
+  const [messagesChatId, setMessagesChatId] = useState<string | null>(null);
+  const historyRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const searchDialogRef = useRef<HTMLDialogElement>(null);
+  const draftsRef = useRef<Record<string, string>>({});
+  const stickToBottomRef = useRef(true);
+  const userScrollingRef = useRef(false);
+  const activeChatRef = useRef(selectedChatId);
+  useEffect(() => { activeChatRef.current = selectedChatId; }, [selectedChatId]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [userSearch, setUserSearch] = useState("");
   const [searching, setSearching] = useState(false);
@@ -265,7 +291,7 @@ export default function Chats() {
   }, [user]);
 
   useEffect(() => {
-    if (!selectedChatId || !user) {
+    if (!selectedChatId || !user || (!wideViewport && !mobileThreadOpen)) {
       setMessages([]);
       return;
     }
@@ -276,6 +302,7 @@ export default function Chats() {
         id: messageDoc.id,
         ...(messageDoc.data() as Omit<MessageDoc, "id">),
       }));
+      setMessagesChatId(selectedChatId);
       setMessages(nextMessages);
       const syncedClientIds = new Set(nextMessages.map((message) => message.clientId).filter(Boolean));
       if (syncedClientIds.size) {
@@ -301,18 +328,73 @@ export default function Chats() {
           batch.update(messageDoc.ref, { readBy: [...((messageDoc.data() as MessageDoc).readBy || []), user.uid] });
         });
         batch.update(doc(db, "chats", selectedChatId), { [`unreadCounts.${user.uid}`]: 0 });
-        await batch.commit();
+        await batch.commit().catch(error => console.error("Couldn't mark messages as read:", error));
+      } else if (!snapshot.empty) {
+        void updateDoc(doc(db, "chats", selectedChatId), { [`unreadCounts.${user.uid}`]: 0 })
+          .catch(error => console.error("Couldn't clear unread count:", error));
       }
     }, (error) => {
       console.error("Message listener failed:", error);
     });
 
     return unsubscribe;
-  }, [selectedChatId, user]);
+  }, [selectedChatId, user, wideViewport, mobileThreadOpen]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, selectedChatId]);
+    const history = historyRef.current;
+    if (history && stickToBottomRef.current) {
+      userScrollingRef.current = false;
+      history.scrollTop = history.scrollHeight;
+    }
+  }, [messages, localMessages, pendingMessages, selectedChatId, mobileThreadOpen, ultraBeeThinking]);
+
+  useEffect(() => {
+    const history = historyRef.current;
+    if (!history) return;
+    const resize = new ResizeObserver(() => {
+      if (stickToBottomRef.current) {
+        userScrollingRef.current = false;
+        history.scrollTop = history.scrollHeight;
+      }
+    });
+    resize.observe(history);
+    return () => resize.disconnect();
+  }, [selectedChatId, mobileThreadOpen]);
+
+  useEffect(() => {
+    const textarea = composerRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 132)}px`;
+  }, [messageText, selectedChatId]);
+
+  useEffect(() => {
+    const dialog = searchDialogRef.current;
+    if (searchOpen && dialog && !dialog.open) { dialog.showModal(); dialog.querySelector("input")?.focus(); }
+    else if (!searchOpen && dialog?.open) dialog.close();
+  }, [searchOpen]);
+
+  useEffect(() => {
+    // The visual viewport follows the mobile keyboard and browser toolbar.
+    const viewport = window.visualViewport;
+    const update = () => {
+      setWideViewport(window.innerWidth >= 768);
+      const root = document.documentElement;
+      root.style.setProperty("--msg-viewport-height", `${viewport?.height || window.innerHeight}px`);
+      root.style.setProperty("--msg-viewport-top", `${viewport?.offsetTop || 0}px`);
+    };
+    update();
+    viewport?.addEventListener("resize", update);
+    viewport?.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    return () => {
+      viewport?.removeEventListener("resize", update);
+      viewport?.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      document.documentElement.style.removeProperty("--msg-viewport-height");
+      document.documentElement.style.removeProperty("--msg-viewport-top");
+    };
+  }, []);
 
   useEffect(() => {
     const trimmed = userSearch.trim().toLowerCase();
@@ -343,6 +425,9 @@ export default function Chats() {
           }
         });
         setPeople(results);
+      } catch {
+        setPeople([]);
+        toast.error("Couldn't search people. Please try again.");
       } finally {
         setSearching(false);
       }
@@ -431,7 +516,7 @@ export default function Chats() {
   const isUltraBeeChat = Boolean(user && selectedChat && selectedChat.id === ultraBeeChatIdFor(user.uid));
 
   async function toggleMessageReaction(message: MessageDoc) {
-    if (!user || !selectedChat || message.clientId) return;
+    if (!user || !selectedChat || message.id.startsWith("client-")) return;
     const currentReaction = message.reactions?.[user.uid];
     try {
       await updateDoc(doc(db, "chats", selectedChat.id, "messages", message.id), {
@@ -481,6 +566,7 @@ export default function Chats() {
     setDraftChat(optimisticChat);
     upsertLocalChat(optimisticChat);
     setSelectedChatId(id);
+    stickToBottomRef.current = true;
     setMobileThreadOpen(true);
     setSearchOpen(false);
     setUserSearch("");
@@ -519,6 +605,8 @@ export default function Chats() {
       if (recipientId !== ULTRA_BEE_ID && !(await canMessageUser(user.uid,recipientId)))
         throw new Error("This account isn't accepting messages from you.");
       setMessageText("");
+      draftsRef.current[chatId] = "";
+      stickToBottomRef.current = true;
       const optimisticMessage: MessageDoc = {id:clientId,clientId,text,senderId:user.uid,messageType:"TEXT",createdAt:localTimestamp(),readBy:[user.uid],reactions:{}};
       addLocalMessage(chatId,optimisticMessage);
       setPendingMessages(current => ({...current,[chatId]:[...(current[chatId] || []),optimisticMessage]}));
@@ -536,7 +624,8 @@ export default function Chats() {
         localStorage.setItem(localMessagesKey(),JSON.stringify(serialized));
         return next;
       });
-      setMessageText(current => current || text);
+      if (activeChatRef.current === chatId) setMessageText(current => current || text);
+      else draftsRef.current[chatId] = draftsRef.current[chatId] || text;
       toast.error(error instanceof Error ? error.message : "Your message wasn't sent. Please try again.");
     } finally {
       sendLock.current = false;
@@ -559,7 +648,7 @@ export default function Chats() {
 
     try {
       const history = messages
-        .filter((message) => !message.clientId && message.text.trim())
+        .filter((message) => !message.id.startsWith("client-") && message.text.trim())
         .slice(-20)
         .map((message) => ({
           role: message.senderId === user.uid ? ("user" as const) : ("assistant" as const),
@@ -646,341 +735,150 @@ export default function Chats() {
 
   const showThreadOnMobile = Boolean(selectedChatId && mobileThreadOpen);
 
+  const unreadChatCount = displayChats.filter(chat => user && (chat.unreadCounts?.[user.uid] || 0) > 0).length;
+  const filteredChats = displayChats.filter(chat => {
+    const person = resolveChatPerson(chat);
+    const term = conversationSearch.trim().toLowerCase();
+    return (inboxFilter === "all" || (user && (chat.unreadCounts?.[user.uid] || 0) > 0)) &&
+      (!term || `${person?.displayName} ${person?.username} ${chat.lastMessage || ""}`.toLowerCase().includes(term));
+  });
+  const visibleMessages = selectedChatId ? [...new Map([
+    ...(localMessages[selectedChatId] || []), ...(pendingMessages[selectedChatId] || []),
+    ...(messagesChatId === selectedChatId ? messages : []),
+  ].map(message => [message.clientId || message.id, message])).values()]
+    .sort((a, b) => (a.createdAt?.toDate?.().getTime() || 0) - (b.createdAt?.toDate?.().getTime() || 0)) : [];
+
+  function selectConversation(chat: ChatDoc) {
+    stickToBottomRef.current = true;
+    if (selectedChatId) draftsRef.current[selectedChatId] = messageText;
+    setMessageText(draftsRef.current[chat.id] || "");
+    setSelectedChatId(chat.id);
+    setMobileThreadOpen(true);
+    setUltraBeeError(null);
+    setUltraBeeRetryText(null);
+    if (chat.participants.includes(ULTRA_BEE_ID)) void openUltraBeeChat(chat.id);
+  }
+
   return (
-    <div className="hv-messages app-chats-page w-full min-h-[calc(100vh-64px)] bg-[#f7f7f2] font-sans text-[#1c1d1a] selection:bg-[#3d654c]/20 selection:text-[#2d4d38] dark:bg-[#0a0a0a] dark:text-neutral-100 overflow-hidden">
-      <div className="flex h-full w-full">
-        {/* Sidebar Chat List */}
-        <aside className={`${showThreadOnMobile ? "hidden md:flex" : "flex"} relative w-full flex-col md:w-80 lg:w-[340px] border-r border-[#1c1d1a]/10 bg-white dark:border-neutral-800 dark:bg-[#121212]`}>
-          <div className="flex items-center justify-between px-4 pb-3 pt-4">
-            <div>
-              <h1 className="text-lg font-black tracking-tight text-[#1c1d1a] dark:text-white">Messages</h1>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#3d654c] dark:text-[#f2c14e]">
-                A little closer to your people.
-              </p>
-            </div>
-            <button
-              onClick={() => setSearchOpen(true)}
-              className="hidden md:flex h-8 w-8 items-center justify-center rounded-xl border border-[#1c1d1a]/10 bg-[#f7f7f2] text-[#3d654c] transition hover:bg-[#ecece5] dark:border-neutral-800 dark:bg-[#181818] dark:text-[#f2c14e]"
-              title="New Chat"
-            >
-              <UserPlus size={16} />
-            </button>
+    <div className="hv-messages" data-thread-open={showThreadOnMobile}>
+      <div className="msg-shell">
+        <aside className="msg-inbox" aria-label="Conversations">
+          <header className="msg-inbox-heading">
+            <div><p className="msg-eyebrow">YOUR CORNER OF THE HIVE</p><h1>Messages<span>{displayChats.length}</span></h1></div>
+            <button className="msg-icon msg-new" onClick={() => setSearchOpen(true)} aria-label="New conversation"><SquarePen size={20} /></button>
+          </header>
+          <label className="msg-search"><Search size={18} /><input value={conversationSearch} onChange={e => setConversationSearch(e.target.value)} placeholder="Search conversations" aria-label="Search conversations" /></label>
+          <div className="msg-filters" aria-label="Filter conversations">
+            <button className={inboxFilter === "all" ? "is-active" : ""} aria-pressed={inboxFilter === "all"} onClick={() => setInboxFilter("all")}>All messages</button>
+            <button className={inboxFilter === "unread" ? "is-active" : ""} aria-pressed={inboxFilter === "unread"} onClick={() => setInboxFilter("unread")}>Unread{unreadChatCount > 0 && <span>{unreadChatCount}</span>}</button>
           </div>
-
-          <div className="px-3 pb-3">
-            <button
-              onClick={() => setSearchOpen(true)}
-              className="flex w-full items-center gap-2 rounded-xl border border-[#1c1d1a]/10 bg-[#f7f7f2] px-3.5 py-2.5 text-left text-xs font-medium text-[#1c1d1a]/60 dark:border-neutral-800 dark:bg-[#181818] dark:text-neutral-400 transition hover:border-[#3d654c]/30"
-            >
-              <Search size={15} className="text-[#3d654c] dark:text-[#f2c14e]" />
-              <span>Search people to message...</span>
-            </button>
+          <div className="msg-conversations">
+            {filteredChats.map(chat => {
+              const person = resolveChatPerson(chat);
+              const unread = user ? chat.unreadCounts?.[user.uid] || 0 : 0;
+              const assistant = chat.participants.includes(ULTRA_BEE_ID);
+              return <button key={chat.id} className={`msg-conversation ${selectedChatId === chat.id ? "is-active" : ""} ${unread ? "has-unread" : ""}`} aria-current={selectedChatId === chat.id ? "true" : undefined} onClick={() => selectConversation(chat)}>
+                <span className="msg-avatar-wrap"><Avatar user={person} />{assistant && <span className="msg-ai-dot"><Sparkles size={10} /></span>}</span>
+                <span className="msg-conversation-copy">
+                  <span className="msg-conversation-top"><strong>{person?.displayName || "Hivez User"}</strong><time>{formatListTime(chat.lastMessageAt)}</time></span>
+                  <span className="msg-conversation-preview"><span>{chat.lastMessageSenderId === user?.uid ? "You: " : ""}{chat.lastMessage || (assistant ? "A little help, whenever you need it." : `Say hello to @${person?.username || "user"}`)}</span>{unread > 0 && <b className="msg-unread">{unread > 99 ? "99+" : unread}</b>}</span>
+                  {assistant && <span className="msg-assistant-label">YOUR AI COMPANION</span>}
+                </span>
+              </button>;
+            })}
+            {!filteredChats.length && <div className="msg-list-empty"><Search size={25} /><strong>{inboxFilter === "unread" ? "You're all caught up." : "No conversations found."}</strong><p>{inboxFilter === "unread" ? "New messages will appear here." : "Try another name or start a conversation."}</p><button onClick={() => setSearchOpen(true)}>Find someone <UserPlus size={15} /></button></div>}
           </div>
-
-          <div className="flex-1 overflow-y-auto px-2 pb-24 md:pb-3 space-y-1">
-            {displayChats.length === 0 ? (
-              <div className="mx-2 mt-8 rounded-2xl border border-[#1c1d1a]/10 bg-[#f7f7f2] px-5 py-8 text-center dark:border-neutral-800 dark:bg-[#181818]">
-                <MessageCircle size={32} className="mx-auto mb-2 text-[#3d654c] dark:text-[#f2c14e]" />
-                <p className="text-xs font-bold text-[#1c1d1a] dark:text-white">No active chats</p>
-                <p className="mt-0.5 text-[11px] text-[#1c1d1a]/60 dark:text-neutral-400">Search someone to initiate a direct message.</p>
-                <button
-                  onClick={() => setSearchOpen(true)}
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#3d654c] px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-[#32533e] dark:bg-[#f2c14e] dark:text-[#121212] dark:hover:bg-[#dfb041]"
-                >
-                  <UserPlus size={14} /> New Chat
-                </button>
-              </div>
-            ) : (
-              displayChats.map((chat) => {
-                const person = resolveChatPerson(chat);
-                const unread = user ? chat.unreadCounts?.[user.uid] || 0 : 0;
-                return (
-                  <button
-                    key={chat.id}
-                    onClick={() => {
-                      setSelectedChatId(chat.id);
-                      setMobileThreadOpen(true);
-                      setUltraBeeError(null);
-                      setUltraBeeRetryText(null);
-                      if (chat.participants.includes(ULTRA_BEE_ID)) void openUltraBeeChat(chat.id);
-                    }}
-                    className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-all ${
-                      selectedChatId === chat.id
-                        ? "bg-[#3d654c]/10 dark:bg-[#f2c14e]/10 border border-[#3d654c]/20 dark:border-[#f2c14e]/20"
-                        : "hover:bg-[#1c1d1a]/5 dark:hover:bg-white/5"
-                    }`}
-                  >
-                    <Avatar user={person} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <p className="truncate text-xs font-bold text-[#1c1d1a] dark:text-white">
-                          {person?.displayName || "Hivez User"}
-                        </p>
-                        <span className="shrink-0 text-[10px] font-bold text-[#1c1d1a]/40 dark:text-neutral-500">
-                          {formatListTime(chat.lastMessageAt)}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 flex items-center justify-between gap-1">
-                        <p className={`truncate text-[11px] ${unread ? "font-bold text-[#1c1d1a] dark:text-white" : "text-[#1c1d1a]/60 dark:text-neutral-400"}`}>
-                          {chat.lastMessage || `@${person?.username || "user"}`}
-                        </p>
-                        {unread > 0 && (
-                          <span className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[#3d654c] px-1 text-[10px] font-bold text-white dark:bg-[#f2c14e] dark:text-[#121212]">
-                            {unread}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })
-            )}
-          </div>
-
-          <button
-            onClick={() => setSearchOpen(true)}
-            className="absolute bottom-16 right-5 flex h-12 w-12 items-center justify-center rounded-full bg-[#3d654c] text-white shadow-lg transition active:scale-95 dark:bg-[#f2c14e] dark:text-[#121212] md:hidden z-10"
-            aria-label="New conversation"
-          >
-            <UserPlus size={20} />
-          </button>
+          <footer className="msg-inbox-footer"><MessageCircle size={16} /><span>Good things start with a hello.</span></footer>
         </aside>
 
-        {/* Message Thread Viewport */}
-        <section className={`${showThreadOnMobile ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col relative bg-[#f7f7f2] dark:bg-[#0a0a0a]`}>
-          {selectedChat && otherUser ? (
-            <>
-              {/* Thread Header */}
-              <div className="flex shrink-0 items-center justify-between border-b border-[#1c1d1a]/10 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-[#121212]">
-                <div className="flex min-w-0 items-center gap-3">
-                  <button
-                    onClick={() => setMobileThreadOpen(false)}
-                    aria-label="Back to conversations"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#1c1d1a]/10 bg-[#f7f7f2] text-[#1c1d1a] dark:border-neutral-800 dark:bg-[#181818] dark:text-white md:hidden"
-                  >
-                    <ArrowLeft size={16} />
-                  </button>
-                  <Avatar user={otherUser} />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <h2 className="truncate text-xs font-bold text-[#1c1d1a] dark:text-white">
-                        {otherUser.displayName || otherUser.username}
-                      </h2>
-                      {otherUser.verified && <BadgeCheck size={14} className="text-[#3d654c] dark:text-[#f2c14e]" />}
-                    </div>
-                    <p className="truncate text-[10px] font-medium text-[#1c1d1a]/50 dark:text-neutral-400">
-                      @{otherUser.username}
-                    </p>
-                  </div>
-                </div>
-              </div>
+        <section className="msg-thread" aria-label={otherUser ? `Conversation with ${otherUser.displayName}` : "Message thread"}>
+          {selectedChat && otherUser ? <>
+            <header className="msg-thread-heading">
+              <button className="msg-icon msg-back" onClick={() => setMobileThreadOpen(false)} aria-label="Back to conversations"><ArrowLeft size={21} /></button>
+              <Avatar user={otherUser} />
+              <div className="msg-thread-person"><h2>{otherUser.displayName || otherUser.username}{otherUser.verified && <BadgeCheck size={16} />}</h2><p>{isUltraBeeChat ? "A little help. A lot of possibilities." : `@${otherUser.username}`}</p></div>
+              <span className="msg-thread-type">{isUltraBeeChat ? <><Sparkles size={13} /> AI companion</> : <><MessageCircle size={13} /> Direct message</>}</span>
+            </header>
 
-              {/* Message List */}
-              <div className="flex-1 min-h-0 space-y-2 overflow-y-auto px-4 py-4 bg-[#f7f7f2] dark:bg-[#0a0a0a] pb-6">
-                {[
-                  ...new Map(
-                    [...localMessages[selectedChat.id] || [], ...pendingMessages[selectedChat.id] || [], ...messages]
-                      .map((message) => [message.clientId || message.id, message])
-                  ).values(),
-                ].map((message, index, visibleMessages) => {
+            <div className="msg-history" ref={historyRef} tabIndex={0}
+              onWheel={() => { userScrollingRef.current = true; }}
+              onTouchMove={() => { userScrollingRef.current = true; }}
+              onKeyDown={() => { userScrollingRef.current = true; }}
+              onScroll={e => {
+              if (!userScrollingRef.current) return;
+              const history = e.currentTarget;
+              stickToBottomRef.current = history.scrollHeight - history.scrollTop - history.clientHeight < 90;
+            }} role="log" aria-label="Messages" aria-live="polite" aria-relevant="additions text">
+              <div className="msg-history-inner">
+                <div className="msg-conversation-intro"><Avatar user={otherUser} /><h3>{otherUser.displayName}</h3><p>{isUltraBeeChat ? "Your Hivez companion. Ask away." : "This is the beginning of your conversation."}</p></div>
+                {visibleMessages.map((message, index) => {
                   const mine = message.senderId === user?.uid;
                   const previous = visibleMessages[index - 1];
-                  const showTime = !previous || (message.createdAt?.seconds || 0) - (previous.createdAt?.seconds || 0) > 900;
-                  const read = Boolean(user && message.readBy?.some((uid) => uid !== user.uid));
-                  return (
-                    <div key={message.id}>
-                      {showTime && (
-                        <div className="my-3 text-center text-[10px] font-bold uppercase tracking-wider text-[#1c1d1a]/40 dark:text-neutral-500">
-                          {message.createdAt?.toDate?.().toLocaleString([], {
-                            month: "short",
-                            day: "numeric",
-                            hour: "numeric",
-                            minute: "2-digit",
-                          }) || "Sending"}
+                  const sameDay = previous?.createdAt?.toDate?.().toDateString() === message.createdAt?.toDate?.().toDateString();
+                  const showDate = !previous || !sameDay;
+                  const grouped = previous?.senderId === message.senderId && sameDay && (message.createdAt?.seconds || 0) - (previous?.createdAt?.seconds || 0) < 300;
+                  const read = Boolean(user && message.readBy?.some(uid => uid !== user.uid));
+                  const pending = message.id.startsWith("client-");
+                  const reactionCount = Object.keys(message.reactions || {}).length;
+                  const reacted = Boolean(message.reactions?.[user?.uid || ""]);
+                  return <div key={message.clientId || message.id} className={`msg-entry ${grouped ? "is-grouped" : ""}`}>
+                    {showDate && <div className="msg-date"><span>{formatMessageDay(message.createdAt)}</span></div>}
+                    <div className={`msg-row ${mine ? "is-mine" : ""}`}>
+                      {!mine && <span className={`msg-message-avatar ${grouped ? "is-hidden" : ""}`}><Avatar user={otherUser} /></span>}
+                      <div className="msg-message">
+                        <div className="msg-bubble">
+                          {message.messageType === "POST_SHARE" && message.postId && <PostSharePreview postId={message.postId} authorId={message.postAuthorId} viewerId={user?.uid} mine={mine} onOpen={postId => navigate(`/post/${postId}`)} />}
+                          {message.text && <p>{message.text}</p>}
                         </div>
-                      )}
-                      <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-                        <div className={`max-w-[78%] ${mine ? "items-end" : "items-start"} flex flex-col`}>
-                          <div
-                            className={`rounded-2xl px-3.5 py-2 text-xs leading-relaxed shadow-2xs ${
-                              mine
-                                ? "rounded-br-xs bg-[#3d654c] text-white dark:bg-[#f2c14e] dark:text-[#121212]"
-                                : "rounded-bl-xs bg-white text-[#1c1d1a] border border-[#1c1d1a]/10 dark:border-neutral-800 dark:bg-[#121212] dark:text-white"
-                            }`}
-                          >
-                            {message.messageType === "POST_SHARE" && message.postId ? (
-                              <PostSharePreview
-                                postId={message.postId}
-                                authorId={message.postAuthorId}
-                                viewerId={user?.uid}
-                                mine={mine}
-                                onOpen={(postId) => navigate(`/post/${postId}`)}
-                              />
-                            ) : null}
-                            {message.text && <p className={message.messageType === "POST_SHARE" ? "mt-2 whitespace-pre-wrap" : "whitespace-pre-wrap"}>{message.text}</p>}
-                          </div>
-                          <div className="mt-1 flex items-center gap-1 px-1 text-[10px] font-bold text-[#1c1d1a]/40 dark:text-neutral-500">
-                            <span>{formatTime(message.createdAt)}</span>
-                            {mine && (read ? <CheckCheck size={12} className="text-[#3d654c] dark:text-[#f2c14e]" /> : <Check size={12} />)}
-                            <button
-                              type="button"
-                              onClick={() => toggleMessageReaction(message)}
-                              disabled={Boolean(message.clientId)}
-                              className={`ml-1 rounded-full px-1.5 py-0.5 transition hover:bg-[#1c1d1a]/5 disabled:opacity-40 dark:hover:bg-white/10 ${
-                                message.reactions?.[user?.uid || ""] ? "text-rose-500" : ""
-                              }`}
-                              aria-label="React to message"
-                            >
-                              <Heart size={12} className={message.reactions?.[user?.uid || ""] ? "fill-rose-500 text-rose-500" : ""} />
-                            </button>
-                          </div>
-                          {message.reactions && Object.keys(message.reactions).length > 0 && (
-                            <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-rose-500 shadow-2xs dark:bg-[#181818]">
-                              <Heart size={10} className="fill-rose-500" /> {Object.keys(message.reactions).length}
-                            </div>
-                          )}
-                        </div>
+                        <div className="msg-message-meta"><time>{formatTime(message.createdAt)}</time>{mine && (pending ? <span className="msg-pending">Sending</span> : read ? <CheckCheck size={13} aria-label="Read" /> : <Check size={13} aria-label="Sent" />)}<button className={`msg-reaction ${reacted ? "is-reacted" : ""}`} onClick={() => toggleMessageReaction(message)} disabled={pending} aria-label={reacted ? "Remove heart reaction" : "React to message"} aria-pressed={reacted}><Heart size={12} fill={reacted ? "currentColor" : "none"} />{reactionCount > 0 && <span>{reactionCount}</span>}</button></div>
                       </div>
                     </div>
-                  );
+                  </div>;
                 })}
-                {isUltraBeeChat && ultraBeeThinking && (
-                  <div className="flex items-center gap-2 pl-1">
-                    <HivezLoader size="sm" progress={58} label="Ultra Bee is thinking" />
-                    <span className="text-[11px] font-bold text-[#1c1d1a]/50 dark:text-neutral-400">Ultra Bee is thinking…</span>
-                  </div>
-                )}
+                {isUltraBeeChat && ultraBeeThinking && <div className="msg-thinking" role="status"><span><i /><i /><i /></span> Ultra Bee is thinking</div>}
                 <div ref={bottomRef} />
               </div>
-
-              {/* The composer is a flex child so it cannot cover the final message. */}
-              <div className="relative z-10 shrink-0 border-t border-[#1c1d1a]/10 bg-white p-3 dark:border-neutral-800 dark:bg-[#121212]">
-                {isUltraBeeChat && ultraBeeError && (
-                  <div className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-[#1c1d1a]/10 bg-[#f7f7f2] px-3 py-2 dark:border-neutral-800 dark:bg-[#181818]">
-                    <p className="text-[11px] font-bold text-[#1c1d1a]/70 dark:text-neutral-300">{ultraBeeError}</p>
-                    <button
-                      onClick={retryUltraBeeTurn}
-                      disabled={ultraBeeThinking}
-                      className="shrink-0 text-[10px] font-black uppercase tracking-wider text-[#3d654c] transition hover:opacity-80 disabled:opacity-40 dark:text-[#f2c14e]"
-                    >
-                      Retry
-                    </button>
-                  </div>
-                )}
-                <div className="flex items-end gap-2 rounded-2xl border border-[#1c1d1a]/15 bg-[#f7f7f2] p-2 dark:border-neutral-800 dark:bg-[#181818]">
-                  <textarea
-                    value={messageText}
-                    onChange={(e) => setMessageText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
-                        e.preventDefault();
-                        sendMessage();
-                      }
-                    }}
-                    rows={1}
-                    placeholder={`Message ${otherUser.displayName || otherUser.username}...`}
-                    aria-label={`Message ${otherUser.displayName || otherUser.username}`}
-                    className="max-h-32 min-h-9 flex-1 resize-none bg-transparent px-2.5 py-1.5 text-xs font-medium text-[#1c1d1a] placeholder:text-[#1c1d1a]/40 outline-none dark:text-white dark:placeholder:text-neutral-500"
-                  />
-                  <button
-                    onClick={sendMessage}
-                    aria-label="Send message"
-                    disabled={!messageText.trim() || sending}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#3d654c] text-white shadow-2xs transition hover:bg-[#32533e] disabled:opacity-40 dark:bg-[#f2c14e] dark:text-[#121212] dark:hover:bg-[#dfb041]"
-                  >
-                    {sending ? <HivezLoader size="sm" progress={76} label="Sending" /> : <Send size={15} />}
-                  </button>
-                </div>
-              </div>
-            </>
-          ) : (
-            <div className="hidden flex-1 items-center justify-center px-6 md:flex">
-              <div className="max-w-xs rounded-3xl border border-[#1c1d1a]/10 bg-white p-8 text-center shadow-xs dark:border-neutral-800 dark:bg-[#121212]">
-                <MessageCircle size={36} className="mx-auto mb-3 text-[#3d654c] dark:text-[#f2c14e]" />
-                <h2 className="text-sm font-bold text-[#1c1d1a] dark:text-white">Direct Messaging</h2>
-                <p className="mt-1 text-xs text-[#1c1d1a]/60 dark:text-neutral-400">Select an active conversation or search a citizen to chat.</p>
-                <button
-                  onClick={() => setSearchOpen(true)}
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#3d654c] px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-[#32533e] dark:bg-[#f2c14e] dark:text-[#121212] dark:hover:bg-[#dfb041]"
-                >
-                  <UserPlus size={14} /> Start Chat
-                </button>
-              </div>
             </div>
-          )}
+
+            <div className="msg-composer-area">
+              {isUltraBeeChat && ultraBeeError && <div className="msg-error" role="alert"><p>{ultraBeeError}</p><button onClick={retryUltraBeeTurn} disabled={ultraBeeThinking}>Try again</button></div>}
+              <form className="msg-composer" onSubmit={e => { e.preventDefault(); void sendMessage(); }}>
+                <textarea ref={composerRef} value={messageText} onChange={e => setMessageText(e.target.value)} onKeyDown={e => {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(hover: hover) and (pointer: fine)").matches) { e.preventDefault(); void sendMessage(); }
+                }} rows={1} placeholder={`Message ${otherUser.displayName || otherUser.username}…`} aria-label={`Message ${otherUser.displayName || otherUser.username}`} />
+                <button type="submit" className="msg-send" aria-label="Send message" disabled={!messageText.trim() || sending}>{sending ? <LoaderCircle size={19} className="msg-spinner" /> : <ArrowUp size={21} />}</button>
+              </form>
+              <p className="msg-composer-hint"><span>{isUltraBeeChat ? "A little intelligence for your everyday." : "A little closer to your people."}</span><span>Enter to send <span aria-hidden="true">·</span> Shift + Enter for a new line</span></p>
+            </div>
+          </> : <div className="msg-welcome"><div className="msg-welcome-art"><MessageCircle size={44} strokeWidth={1.3} /><span><Sparkles size={19} /></span></div><p className="msg-eyebrow">A LITTLE CLOSER</p><h2>Your people.<br />One hello away.</h2><p>Make a plan, share an idea, or just check in.<br />Pick a conversation and keep it going.</p><button onClick={() => setSearchOpen(true)}><SquarePen size={17} /> Start a conversation</button><span className="msg-welcome-note">Your conversations, together in one place.</span></div>}
         </section>
       </div>
 
-      {/* New Chat Search Modal */}
-      {searchOpen && (
-        <div className="fixed inset-0 z-[80] flex items-start justify-center bg-black/60 px-4 pt-20 backdrop-blur-xs">
-          <div className="w-full max-w-md overflow-hidden rounded-3xl border border-[#1c1d1a]/10 bg-white shadow-2xl dark:border-neutral-800 dark:bg-[#121212]">
-            <div className="flex items-center justify-between border-b border-[#1c1d1a]/10 px-4 py-3.5 dark:border-neutral-800">
-              <h2 className="text-xs font-black uppercase tracking-wider text-[#1c1d1a] dark:text-white">New Direct Message</h2>
-              <button
-                onClick={() => setSearchOpen(false)}
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-[#f7f7f2] text-[#1c1d1a] transition hover:bg-[#ecece5] dark:bg-[#1a1a1a] dark:text-white"
-              >
-                <X size={15} />
-              </button>
-            </div>
-            <div className="p-3 border-b border-[#1c1d1a]/5 dark:border-neutral-800/60">
-              <div className="flex items-center gap-2 rounded-xl border border-[#1c1d1a]/10 bg-[#f7f7f2] px-3.5 py-2.5 dark:border-neutral-800 dark:bg-[#181818]">
-                <Search size={15} className="text-[#3d654c] dark:text-[#f2c14e]" />
-                <input
-                  value={userSearch}
-                  onChange={(e) => setUserSearch(e.target.value)}
-                  autoFocus
-                  placeholder="Search citizen by name or username..."
-                  className="flex-1 bg-transparent text-xs font-medium text-[#1c1d1a] placeholder:text-[#1c1d1a]/40 outline-none dark:text-white dark:placeholder:text-neutral-500"
-                />
-              </div>
-            </div>
-            <div className="max-h-[50vh] overflow-y-auto p-2">
-              {searching ? (
-                <div className="flex justify-center py-8">
-                  <HivezLoader size="sm" progress={62} label="Searching citizens" />
-                </div>
-              ) : people.length ? (
-                people.map((person) => (
-                  <button
-                    key={person.uid}
-                    onClick={() => startChat(person)}
-                    className="flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition hover:bg-[#1c1d1a]/5 dark:hover:bg-white/5"
-                  >
-                    <Avatar user={person} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <p className="truncate text-xs font-bold text-[#1c1d1a] dark:text-white">{person.displayName}</p>
-                        {person.verified && <BadgeCheck size={14} className="text-[#3d654c] dark:text-[#f2c14e]" />}
-                      </div>
-                      <p className="text-[10px] font-bold text-[#1c1d1a]/50 dark:text-neutral-400">@{person.username}</p>
-                      {person.bio && <p className="mt-0.5 truncate text-[11px] text-[#1c1d1a]/70 dark:text-neutral-300">{person.bio}</p>}
-                    </div>
-                  </button>
-                ))
-              ) : (
-                <div className="py-12 text-center">
-                  <Sparkles size={28} className="mx-auto mb-2 text-[#3d654c] dark:text-[#f2c14e]" />
-                  <p className="text-xs font-bold text-[#1c1d1a] dark:text-white">{userSearch ? "No citizens found" : "Search to start chat"}</p>
-                  <p className="mt-0.5 text-[11px] text-[#1c1d1a]/50 dark:text-neutral-400">Type a name or username to message.</p>
-                </div>
-              )}
-            </div>
-          </div>
+      <dialog ref={searchDialogRef} className="msg-dialog" aria-labelledby="msg-new-title" onClick={e => { if (e.target === e.currentTarget) setSearchOpen(false); }} onClose={() => setSearchOpen(false)}>
+        <header><div><p className="msg-eyebrow">SAY HELLO</p><h2 id="msg-new-title">New conversation</h2></div><button className="msg-icon" onClick={() => setSearchOpen(false)} aria-label="Close new conversation"><X size={20} /></button></header>
+        <label className="msg-search"><Search size={18} /><input value={userSearch} onChange={e => setUserSearch(e.target.value)} placeholder="Search by name or username" aria-label="Find people to message" autoComplete="off" /></label>
+        <div className="msg-people">
+          {searching ? <div className="msg-list-empty" role="status"><HivezLoader size="sm" label="Searching people" /></div> : people.length ? people.map(person => <button key={person.uid} className="msg-person" onClick={() => void startChat(person)}><Avatar user={person} /><span><strong>{person.displayName}{person.verified && <BadgeCheck size={14} />}</strong><small>@{person.username}</small>{person.bio && <p>{person.bio}</p>}</span><ArrowUpRight size={17} /></button>) : <div className="msg-list-empty"><UserPlus size={28} /><strong>{userSearch ? "No people found" : "Find your people"}</strong><p>{userSearch ? "Try a different name or username." : "Search for someone to start a conversation."}</p></div>}
         </div>
-      )}
+      </dialog>
     </div>
   );
 }
 
+
 function Avatar({ user }: { user?: ChatUser | null }) {
   const name = user?.displayName || user?.username || "Hivez";
+  const [failedSource, setFailedSource] = useState<string | null>(null);
+  if (!user?.photoURL || failedSource === user.photoURL) {
+    const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+    return <span className="msg-avatar msg-avatar-initials" role="img" aria-label={name}>{initials}</span>;
+  }
   return (
     <img
-      src={user?.photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=3d654c&color=fff`}
+      src={user.photoURL}
       alt={name}
-      className="h-10 w-10 shrink-0 rounded-full object-cover border border-[#1c1d1a]/10 dark:border-neutral-700 shadow-2xs"
+      className="msg-avatar"
+      onError={() => setFailedSource(user.photoURL)}
     />
   );
 }

@@ -87,14 +87,7 @@ function PocketNotebook({ userId }: { userId: string }) {
           <PencilLine size={16} strokeWidth={1.5} aria-hidden="true" />
           <span>THE POCKET NOTEBOOK</span>
         </div>
-        <h2 id="hv-notebook-title">
-          Your next
-          <br />
-          <em>good idea.</em>
-        </h2>
-        <p className="hv-notebook-intro">
-          Catch a thought before it flies away.
-        </p>
+        <h2 id="hv-notebook-title">Draft a local post</h2>
         <div
           className="hv-notebook-modes"
           role="group"
@@ -119,7 +112,7 @@ function PocketNotebook({ userId }: { userId: string }) {
         </p>
         <div className="hv-notebook-paper">
           <span className="hv-notebook-page-label" aria-hidden="true">
-            A LITTLE LOCAL THINKING
+            LOCAL POST DRAFT
           </span>
           <label className="sr-only" htmlFor="hv-local-draft">
             Your local draft
@@ -150,7 +143,7 @@ function PocketNotebook({ userId }: { userId: string }) {
                   <Check size={11} aria-hidden="true" /> Saved on this device
                 </>
               ) : (
-                "A blank page. A good start."
+                "No draft saved yet."
               )}
             </span>
             <span>{draft.length}/1200</span>
@@ -183,16 +176,11 @@ function PocketNotebook({ userId }: { userId: string }) {
         <Link to="/volunteering">
           <HandHeart size={17} aria-hidden="true" />
           <span>
-            Put a little good out there<small>Find a way to lend a hand</small>
+            Volunteer nearby<small>Join a local group or activity</small>
           </span>
           <ArrowUpRight size={15} aria-hidden="true" />
         </Link>
       </nav>
-      <p className="hv-notebook-signoff">
-        Not every idea changes the world.
-        <br />
-        Some just make your street a little better.
-      </p>
     </>
   );
 }

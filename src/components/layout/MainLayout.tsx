@@ -32,6 +32,8 @@ import "@/styles/appearance.css";
 import ThemeArtwork from "@/components/appearance/ThemeArtwork";
 import { getAppearanceTheme } from "@/theme/themes";
 import ThemeExperience from "@/components/appearance/ThemeExperience";
+import ContextualHelpButton from "@/components/help/ContextualHelpButton";
+import { useMotionPreference } from "@/components/appearance/useMotionPreference";
 
 interface ChatPreviewDoc {
   id: string;
@@ -45,27 +47,38 @@ interface ChatPreviewDoc {
 }
 function UltraBeeMark() {
   const { reducedMotion } = useTheme();
+  const systemReducedMotion = useMotionPreference();
+  const allowMotion = !reducedMotion && !systemReducedMotion;
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const video = ref.current;
     if (!video) return;
+    let inView = true;
     const update = () => {
-      if (reducedMotion || document.hidden) video.pause();
+      if (!allowMotion || !inView || document.hidden) video.pause();
       else void video.play().catch(() => {});
     };
+    const observer = typeof IntersectionObserver === "undefined"
+      ? null
+      : new IntersectionObserver((entries) => {
+          inView = entries[0]?.isIntersecting ?? true;
+          update();
+        });
+    observer?.observe(video);
     update();
     document.addEventListener("visibilitychange", update);
     return () => {
+      observer?.disconnect();
       document.removeEventListener("visibilitychange", update);
       video.pause();
     };
-  }, [reducedMotion]);
+  }, [allowMotion]);
   return (
     <video
       ref={ref}
       className="hv-brand-bee"
       src="/assets/hivez-ultra-bee.webm"
-      autoPlay={!reducedMotion}
+      autoPlay={allowMotion}
       loop
       muted
       playsInline
@@ -385,7 +398,7 @@ export default function MainLayout() {
       <header className="app-desktop-header hv-topbar">
         <div className="hv-topbar-brand">
           <button
-            className="hv-icon"
+            className="hv-icon hv-motion-press"
             onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
             aria-label={
               sidebarCollapsed ? "Expand navigation" : "Collapse navigation"
@@ -400,7 +413,7 @@ export default function MainLayout() {
           <UltraBeeMark />
         </div>
         <button
-          className="hv-global-search"
+          className="hv-global-search hv-motion-press"
           onClick={() => go("/search")}
           aria-label="Search Hivez"
         >
@@ -411,8 +424,9 @@ export default function MainLayout() {
           </span>
         </button>
         <div className="hv-topbar-actions">
+          <ContextualHelpButton />
           <button
-            className="hv-icon"
+            className="hv-icon hv-motion-press"
             onClick={toggleTheme}
             aria-label={
               resolvedTheme === "dark"
@@ -423,7 +437,7 @@ export default function MainLayout() {
             {resolvedTheme === "dark" ? <Sun size={19} /> : <Moon size={19} />}
           </button>
           <button
-            className="hv-icon"
+            className="hv-icon hv-motion-press"
             onClick={() => go("/notifications")}
             aria-label="Notifications"
           >
@@ -432,7 +446,7 @@ export default function MainLayout() {
           </button>
           <button
             ref={desktopUpdatesTriggerRef}
-            className="hv-icon"
+            className="hv-icon hv-motion-press"
             onClick={(e) =>
               updatesCollapsed ? openUpdates(e.currentTarget) : closeUpdates()
             }
@@ -450,13 +464,13 @@ export default function MainLayout() {
             )}
           </button>
           <button
-            className="hv-button hv-create-button"
+            className="hv-button hv-create-button hv-motion-press"
             onClick={() => setCreateModalOpen(true)}
           >
             <Plus size={17} />
             <span>Create</span>
           </button>
-          <Link to="/profile" className="hv-account" aria-label="Your profile">
+          <Link to="/profile" className="hv-account hv-motion-press" aria-label="Your profile">
             {profilePhoto ? (
               <img src={profilePhoto} alt="" />
             ) : (
@@ -468,7 +482,7 @@ export default function MainLayout() {
       <header className="app-mobile-header hv-mobile-topbar">
         <button
           ref={menuButtonRef}
-          className="hv-icon"
+          className="hv-icon hv-motion-press"
           aria-label="Open navigation"
           aria-expanded={sidebarOpen}
           aria-controls="hv-mobile-menu"
@@ -480,8 +494,9 @@ export default function MainLayout() {
           {brand}
         </Link>
         <div className="hv-mobile-actions">
+          <ContextualHelpButton />
           <button
-            className="hv-icon"
+            className="hv-icon hv-motion-press"
             onClick={toggleTheme}
             aria-label={
               resolvedTheme === "dark"
@@ -493,7 +508,7 @@ export default function MainLayout() {
           </button>
           <button
             ref={mobileUpdatesTriggerRef}
-            className="hv-icon"
+            className="hv-icon hv-motion-press"
             onClick={(e) =>
               updatesCollapsed ? openUpdates(e.currentTarget) : closeUpdates()
             }
@@ -535,7 +550,7 @@ export default function MainLayout() {
       <dialog
         ref={mobileNavRef}
         id="hv-mobile-menu"
-        className="hv-mobile-menu"
+        className="hv-mobile-menu hv-motion-dialog hv-motion-drawer"
         aria-label="Navigation"
         onClick={(e) => {
           if (e.target === mobileNavRef.current) setSidebarOpen(false);
@@ -554,7 +569,7 @@ export default function MainLayout() {
             {brand}
           </Link>
           <button
-            className="hv-icon"
+            className="hv-icon hv-motion-press"
             aria-label="Close navigation"
             onClick={() => setSidebarOpen(false)}
           >
@@ -603,13 +618,13 @@ export default function MainLayout() {
         ].map(({ to, label, icon: Icon }) => (
           <button
             key={to}
-            className={
+            className={`hv-motion-press ${
               to === "create"
                 ? "hv-mobile-create"
                 : isActive(to)
                   ? "is-active"
                   : ""
-            }
+            }`}
             aria-current={isActive(to) ? "page" : undefined}
             onClick={() =>
               to === "create" ? setCreateModalOpen(true) : go(to)

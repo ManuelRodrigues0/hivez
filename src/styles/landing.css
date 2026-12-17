@@ -1517,7 +1517,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .hz-map-route {
-    animation: hz-route 24s linear infinite;
+    animation: hz-route var(--hv-motion-illustration) var(--hv-ease-standard) 1 both;
   }
 }
 @keyframes hz-route {

@@ -34,14 +34,6 @@
 .hv-standalone .theme-arrival {
   top: 84px;
 }
-.theme-arrival-glyph {
-  position: absolute;
-  width: 128px;
-  height: 128px;
-  right: 12px;
-  top: -10px;
-  opacity: 0.4;
-}
 .theme-arrival-trace {
   position: absolute;
   left: 0;
@@ -66,11 +58,6 @@
     transparent 20px 24px
   );
 }
-[data-effect-theme="batman"] .theme-arrival-glyph {
-  width: 175px;
-  height: 175px;
-  top: -17px;
-}
 [data-effect-theme="batman"] .theme-arrival-trace {
   background: linear-gradient(90deg, transparent, currentColor, transparent);
 }
@@ -85,13 +72,8 @@
   animation-timing-function: steps(12, end);
 }
 [data-effect-theme="minecraft"] .theme-arrival-trace {
-  height: 4px;
-  background: repeating-linear-gradient(
-    90deg,
-    currentColor 0 12px,
-    transparent 12px 16px
-  );
-  animation-timing-function: steps(16, end);
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--edition-accent) 35%, var(--edition-secondary) 70%, transparent);
 }
 [data-effect-theme="aurora"] .theme-arrival-trace {
   height: 34px;
@@ -150,14 +132,6 @@
 .fx-code-column {
   animation: fx-code 1000ms steps(7, end) both;
   animation-delay: calc(var(--piece) * 35ms);
-}
-.fx-block {
-  animation: fx-block 1100ms steps(7, end) both;
-  animation-delay: calc(var(--piece) * 20ms);
-}
-.fx-pixel-spark {
-  transform-origin: 80px 80px;
-  animation: fx-pixel 800ms steps(4, end) both;
 }
 .fx-light {
   animation: fx-light 1100ms ease-in-out both;
@@ -332,54 +306,47 @@ html[data-theme-accents="true"][data-hivez-theme="minecraft"]
     .dispatch-text-button,
     .settings-button
   ) {
-  border-radius: 1px;
+  border-radius: 6px;
 }
 html[data-theme-accents="true"][data-hivez-theme="minecraft"] .hv-button {
-  border: 2px solid var(--hivez-accent-strong);
+  border: 1px solid var(--hivez-accent);
   box-shadow:
-    inset 2px 2px 0 #fff4,
-    inset -2px -3px 0 #0004,
-    0 3px 0 var(--edition-secondary);
+    inset 0 1px 0 #fff2,
+    0 2px 0 color-mix(in srgb, var(--edition-text) 18%, transparent);
   transition:
-    transform 100ms steps(2, end),
-    box-shadow 100ms steps(2, end);
+    transform 140ms ease,
+    box-shadow 140ms ease;
 }
 html[data-theme-accents="true"][data-hivez-theme="minecraft"]
   .hv-button:active {
-  transform: translateY(2px);
-  box-shadow: inset 2px 2px 0 #0003;
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 0 #0001;
 }
 html[data-theme-accents="true"][data-hivez-theme="minecraft"]
   .hv-nav-link.is-active {
-  border-top: 2px solid var(--hivez-accent);
-  box-shadow: inset 0 -3px 0
-    color-mix(in srgb, var(--edition-secondary) 40%, transparent);
+  box-shadow: inset 3px 0 0 var(--edition-accent);
 }
 html[data-theme-accents="true"][data-hivez-theme="minecraft"]
   .hv-nav-link::after {
-  width: 6px;
-  height: 6px;
-  background: currentColor;
+  width: 4px;
+  height: 4px;
+  background: var(--edition-secondary);
   box-shadow:
-    -8px 8px currentColor,
-    0 8px currentColor,
-    8px 8px currentColor;
+    5px -5px var(--edition-secondary),
+    5px 0 var(--edition-secondary),
+    0 -5px var(--edition-secondary);
 }
 html[data-theme-accents="true"][data-hivez-theme="minecraft"]
   :is(
     .hv-bottom-nav button,
-    .settings-theme-card,
-    .edition-card-poster,
     .dispatch-canvas
   ) {
-  border-radius: 1px !important;
+  border-radius: 8px !important;
 }
 html[data-theme-accents="true"][data-hivez-theme="minecraft"]
   .hv-bottom-nav
   button.is-active {
-  box-shadow:
-    inset 0 2px 0 var(--hivez-accent),
-    inset 0 -2px 0 var(--edition-secondary);
+  box-shadow: inset 0 -2px 0 var(--hivez-accent);
 }
 html[data-theme-accents="true"][data-hivez-theme="aurora"] .hv-nav-link::after {
   width: 25px;
@@ -592,35 +559,6 @@ html[data-theme-accents="true"][data-hivez-theme="espresso"] .hv-button:active {
     transform: translateY(18px);
   }
 }
-@keyframes fx-block {
-  from {
-    opacity: 0;
-    transform: translate(var(--dx), var(--dy));
-  }
-  25%,
-  45% {
-    opacity: 0.8;
-    transform: translate(calc(var(--dx) * 0.5), calc(var(--dy) * 0.5));
-  }
-  to {
-    opacity: 0;
-    transform: translate(calc(var(--dx) * 1.15), calc(var(--dy) * 1.15));
-  }
-}
-@keyframes fx-pixel {
-  from {
-    opacity: 0;
-    transform: scale(0.5);
-  }
-  40% {
-    opacity: 0.75;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(0.75);
-  }
-}
 @keyframes fx-light {
   from {
     opacity: 0;
@@ -726,12 +664,6 @@ html[data-theme-accents="true"][data-hivez-theme="espresso"] .hv-button:active {
 @media (max-width: 1023px) {
   .theme-arrival {
     top: 65px;
-  }
-  .theme-arrival-glyph {
-    width: 100px;
-    height: 100px;
-    right: 0;
-    opacity: 0.3;
   }
   .theme-action-effect {
     width: 116px;

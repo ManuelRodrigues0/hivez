@@ -35,9 +35,9 @@ export const THEME_SIGNATURES: Record<
       "Short code cascades answer your clicks. Terminal-style navigation and a quick scan mark each new destination.",
   },
   minecraft: {
-    name: "Build a little good",
+    name: "A world in the making",
     description:
-      "Blocks assemble around your actions. Grass-edged panels, tactile bevels, and a tiny voxel world make this space your own.",
+      "A grass block settles into place, a diamond glints, and a few pixel sparks drift away. A small Overworld moment for every little thing you build.",
   },
   aurora: {
     name: "Under the northern lights",

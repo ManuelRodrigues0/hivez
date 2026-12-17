@@ -422,7 +422,7 @@ body:has(.hv-app)::-webkit-scrollbar,
   padding: 0 !important;
   background: var(--hivez-bg) !important;
   overflow: hidden;
-  transition: width 0.25s;
+  transition: width var(--hv-motion-page) var(--hv-ease-standard);
 }
 .hv-app .hv-navigation {
   display: flex;
@@ -465,11 +465,12 @@ body:has(.hv-app)::-webkit-scrollbar,
   font-size: 0.75rem;
   font-weight: 450;
   transition:
-    background 0.15s,
-    color 0.15s;
+    background var(--hv-motion-quick) var(--hv-ease-standard),
+    color var(--hv-motion-quick) var(--hv-ease-standard);
 }
 .hv-app .hv-nav-link svg {
   flex-shrink: 0;
+  transition: transform var(--hv-motion-instant) var(--hv-ease-standard);
 }
 .hv-app .hv-nav-link:hover {
   background: var(--hivez-surface-soft) !important;
@@ -588,8 +589,8 @@ body:has(.hv-app)::-webkit-scrollbar,
   max-width: calc(100% - var(--layout-left) - var(--layout-right));
   min-height: 100dvh;
   transition:
-    width 0.25s,
-    margin 0.25s;
+    width var(--hv-motion-page) var(--hv-ease-standard),
+    margin var(--hv-motion-page) var(--hv-ease-standard);
   overflow: visible;
 }
 .hv-app .hv-content.app-feed-shell {
@@ -1640,10 +1641,10 @@ body:has(.hv-app)::-webkit-scrollbar,
 .hv-app .hv-replies {
   padding: 0;
   border: 1px solid var(--hivez-border);
-  border-radius: 11px;
-  width: min(680px, calc(100vw - 40px));
-  height: min(800px, calc(100dvh - 45px));
-  max-height: calc(100dvh - 45px);
+  border-radius: 18px;
+  width: min(680px, calc(100vw - 32px));
+  height: min(790px, calc(100dvh - 32px));
+  max-height: calc(100dvh - 32px);
   margin: auto;
   color: var(--hivez-text);
   background: var(--hivez-surface);
@@ -1662,18 +1663,25 @@ body:has(.hv-app)::-webkit-scrollbar,
   flex-shrink: 0;
 }
 .hv-app .hv-replies > header h2 {
-  font-size: 1.75rem;
+  font-size: 1.15rem;
 }
 .hv-app .hv-reply-original {
-  max-height: 210px;
+  max-height: 175px;
   overflow: auto;
   border-bottom: 1px solid var(--hivez-border);
   flex-shrink: 0;
 }
 .hv-app .hv-reply-list {
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   flex: 1;
-  min-height: 100px;
+  min-height: 0;
+}
+.hv-app .hv-reply-list [data-reply-scroll] {
+  width: 100%;
+  min-height: 0;
+  overscroll-behavior: contain;
 }
 .hv-app .hv-replies > div:last-child {
   flex-shrink: 0;
@@ -2093,10 +2101,33 @@ body:has(.hv-app)::-webkit-scrollbar,
 }
 @media (max-width: 760px) {
   .hv-app .hv-replies {
-    width: calc(100vw - 16px);
-    height: min(780px, calc(100dvh - 20px));
-    max-height: calc(100dvh - 20px);
+    position: fixed;
+    inset: auto 0 var(--reply-keyboard-inset, 0px);
+    width: 100vw;
+    height: min(86dvh, calc(var(--reply-viewport-height, 100dvh) - 12px));
+    max-height: calc(var(--reply-viewport-height, 100dvh) - 12px);
+    margin: 0;
+    border-radius: 22px 22px 0 0;
+    border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom);
   }
+  .hv-app .hv-replies[data-reply-count="0"] {
+    height: min(54dvh, calc(var(--reply-viewport-height, 100dvh) - 16px));
+  }
+  .hv-app .hv-replies[data-reply-count="1"] {
+    height: min(64dvh, calc(var(--reply-viewport-height, 100dvh) - 16px));
+  }
+  .hv-app .hv-replies > header h2 { font-size: 1.05rem; }
+  .hv-app .hv-reply-original { max-height: 136px; }
+  .hv-app .hv-reply-list { min-height: 110px; }
+  .hv-app .hv-replies[data-reply-count="0"] .hv-reply-list { flex: 0 1 auto; max-height: 26dvh; }
+  .hv-app .hv-replies[data-reply-count="1"] .hv-reply-list { flex: 0 1 auto; max-height: 34dvh; }
+  .hv-app .hv-replies [data-reply-scroll] { padding-inline: 12px; }
+  .hv-app .hv-replies > div:last-child { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .hv-app .hv-replies textarea { font-size: 16px; }
+  .hv-app .hv-replies button[aria-label="Send reply"] { width: 44px; height: 44px; }
+  .hv-app .hv-reply-original > * { max-width: 100%; }
+  .hv-app .hv-replies [data-reply-scroll] > div:last-child { min-height: 8px; }
   .hv-app .hv-create-options {
     grid-template-columns: minmax(0, 1fr);
     gap: 18px;

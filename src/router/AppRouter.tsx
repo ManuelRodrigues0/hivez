@@ -1,4 +1,6 @@
-import { Navigate, Routes, Route } from "react-router-dom";
+import { Navigate, Routes, Route, useLocation } from "react-router-dom";
+import { lazy, Suspense } from "react";
+import { authDestination } from "@/services/authDestination";
 import MainLayout from "../components/layout/MainLayout";
 import MobileLayout from "../components/layout/MobileLayout";
 import WorkspaceFrame from "@/components/layout/WorkspaceFrame";
@@ -10,7 +12,6 @@ import Profile from "@/pages/Profile/Profile";
 import Activity from "@/pages/Activity/Activity";
 import Search from "@/pages/Search/Search";
 import Notifications from "@/pages/Notifications/Notifications";
-import MapPage from "@/pages/Map/Map";
 import Settings from "@/pages/Settings/Settings";
 import { SettingsLayout, AccountSettings, PrivacySettings, SecuritySettings, NotificationsSettings, ContentPreferencesSettings, AppearanceSettings, AccessibilitySettings, LanguageSettings, DataSettings, DeleteAccountSettings } from "@/pages/Settings/Settings";
 import Volunteering from "@/pages/Volunteering/Volunteering";
@@ -47,9 +48,22 @@ import {
   AdminLogs,
 } from "../components/admin/AdminPages";
 import { useAuth } from "@/context/AuthContext";
+const MapPage = lazy(() => import("@/pages/Map/Map"));
+
+// Keep account URLs routable while sign-out removes the authenticated route tree.
+// Unknown URLs still reach NotFound; existing public routes stay accessible.
+const accountRoutePaths = [
+  "/hive/:id", "/profile/*", "/activity", "/search", "/volunteering",
+  "/my-volunteering", "/volunteer-group/:groupId",
+  "/issue-community/:communityId", "/issue-community/:communityId/details",
+  "/chats", "/saved", "/notifications", "/map", "/settings/*",
+  "/camera", "/create", "/admin/*", "/complete-profile",
+];
 
 export default function AppRouter() {
   const { user, loading, profileCompleted } = useAuth();
+  const location = useLocation();
+  const destination = authDestination((location.state as { from?: unknown } | null)?.from);
 
   if (loading) {
     return <HivezLoader fullScreen size="lg" progress={42} label="Loading Hivez" />;
@@ -63,6 +77,9 @@ export default function AppRouter() {
         <Route path="/signup" element={<Signup />} />
         <Route path="/admin-setup" element={<WorkspaceFrame className="hv-admin"><AdminSetup /></WorkspaceFrame>} />
         <Route path="/" element={<Landing />} />
+        {accountRoutePaths.map(path => (
+          <Route key={path} path={path} element={<Navigate to="/" replace />} />
+        ))}
         <Route path="*" element={<WorkspaceFrame className="hv-error"><NotFound /></WorkspaceFrame>} />
       </Routes>
     );
@@ -80,6 +97,9 @@ export default function AppRouter() {
 
   return (
     <Routes>
+      <Route path="/login" element={<Navigate to={destination} replace />} />
+      <Route path="/signup" element={<Navigate to={destination} replace />} />
+      <Route path="/complete-profile" element={<Navigate to="/" replace />} />
       <Route path="/post/:id" element={<WorkspaceFrame className="hv-post-page"><PostPage /></WorkspaceFrame>} />
 
       <Route element={<MainLayout />}>
@@ -96,7 +116,7 @@ export default function AppRouter() {
         <Route path="/chats" element={<Chats />} />
         <Route path="/saved" element={<SavedPosts />} />
         <Route path="/notifications" element={<Notifications />} />
-        <Route path="/map" element={<MapPage />} />
+        <Route path="/map" element={<Suspense fallback={<HivezLoader size="lg" label="Opening your neighbourhood" />}><MapPage /></Suspense>} />
         <Route path="/settings" element={<SettingsLayout />}>
             <Route index element={<Settings />} />
             <Route path="account" element={<AccountSettings />} />

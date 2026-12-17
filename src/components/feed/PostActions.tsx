@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Heart, MessageCircle, Repeat2, HandHeart, Bookmark, Share2, Copy, Send } from "lucide-react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { doc, onSnapshot, runTransaction } from "firebase/firestore";
 import { toast } from "sonner";
 import { db } from "@/firebase/firebase";
@@ -19,12 +19,15 @@ import { listenToReHiveState, toggleReHive } from "@/services/rehives";
 import { listenToSavedPostState, toggleSavePost } from "@/services/savedPosts";
 import { createIssueCommunityForPost, getUserSummary, joinIssueCommunity, listenCommunityByPost, listenCommunityMember } from "@/services/volunteering";
 import type { CommunityMember, IssueCommunity } from "@/types/volunteering";
+import { MOTION, motionVariants } from "@/theme/motion";
 
 interface Props { post: FeedPost; compact?: boolean; onCommentClick?: (post: FeedPost) => void; }
 /** Shared behavior for every interactive post surface. */
 export default function PostActions({ post, compact = false, onCommentClick }: Props) {
   const { user, profile: myProfile } = useAuth();
   const { reducedMotion } = useTheme();
+  const systemReducedMotion = useReducedMotion();
+  const shouldReduceMotion = reducedMotion || systemReducedMotion;
   const navigate = useNavigate();
   const location = useLocation();
   const [liked, setLiked] = useState(false);
@@ -413,15 +416,15 @@ export default function PostActions({ post, compact = false, onCommentClick }: P
           title={liked ? "Unlike" : "Like"}
           aria-pressed={liked}
           disabled={liking}
-          className="flex items-center gap-1.5 rounded-full px-3 py-1.5 transition hover:bg-red-50 dark:hover:bg-red-950/30 group"
+          className="hv-motion-press flex items-center gap-1.5 rounded-full px-3 py-1.5 transition hover:bg-red-50 dark:hover:bg-red-950/30 group"
         >
           <motion.div
             animate={
-              liked && !reducedMotion
-                ? { scale: [1, 1.3, 1] }
+              liked && !shouldReduceMotion
+                ? { scale: [1, 1.22, 1] }
                 : { scale: 1 }
             }
-            transition={{ duration: 0.3 }}
+            transition={shouldReduceMotion ? { duration: 0 } : MOTION.spring.press}
           >
             <Heart
               size={20}
@@ -444,7 +447,7 @@ export default function PostActions({ post, compact = false, onCommentClick }: P
           }
           aria-label="Comments"
           title="Comments and replies"
-          className="flex items-center gap-1.5 rounded-full px-3 py-1.5 transition hover:bg-primary/10 group"
+          className="hv-motion-press flex items-center gap-1.5 rounded-full px-3 py-1.5 transition hover:bg-primary/10 group"
         >
           <MessageCircle
             size={20}
@@ -458,7 +461,7 @@ export default function PostActions({ post, compact = false, onCommentClick }: P
           type="button"
           onClick={handleReHive}
           disabled={reHiving}
-          className="flex items-center gap-1.5 rounded-full px-3 py-1.5 transition hover:bg-green-50 disabled:opacity-60 dark:hover:bg-green-950/30 group"
+          className="hv-motion-press flex items-center gap-1.5 rounded-full px-3 py-1.5 transition hover:bg-green-50 disabled:opacity-60 dark:hover:bg-green-950/30 group"
           aria-label={reHived ? "Remove ReHive" : "ReHive post"}
           title={reHived ? "Undo ReHive" : "ReHive to your profile"}
           aria-pressed={reHived}
@@ -484,7 +487,7 @@ export default function PostActions({ post, compact = false, onCommentClick }: P
           onClick={handleVolunteer}
           title={communityMember || community?.ownerId === user?.uid ? "Open volunteer community" : "Join volunteer community"}
           disabled={volunteerBusy}
-          className="flex items-center gap-1.5 rounded-full px-3 py-1.5 transition hover:bg-amber-50 disabled:opacity-60 dark:hover:bg-amber-950/30 group"
+          className="hv-motion-press flex items-center gap-1.5 rounded-full px-3 py-1.5 transition hover:bg-amber-50 disabled:opacity-60 dark:hover:bg-amber-950/30 group"
         >
           <HandHeart
             size={18}
@@ -511,7 +514,7 @@ export default function PostActions({ post, compact = false, onCommentClick }: P
           aria-label={saved ? "Remove from saved posts" : "Save post"}
           title={saved ? "Remove from saved posts" : "Save privately"}
           aria-pressed={saved}
-          className="flex items-center gap-1.5 rounded-full px-3 py-1.5 transition hover:bg-amber-50 disabled:opacity-60 dark:hover:bg-amber-950/30 group"
+          className="hv-motion-press flex items-center gap-1.5 rounded-full px-3 py-1.5 transition hover:bg-amber-50 disabled:opacity-60 dark:hover:bg-amber-950/30 group"
         >
           <Bookmark
             size={18}
@@ -529,7 +532,7 @@ export default function PostActions({ post, compact = false, onCommentClick }: P
             onClick={() => {
               setShareMenuOpen(!shareMenuOpen);
             }}
-            className="flex items-center gap-1.5 rounded-full px-3 py-1.5 transition hover:bg-primary/10 group"
+            className="hv-motion-press flex items-center gap-1.5 rounded-full px-3 py-1.5 transition hover:bg-primary/10 group"
             aria-label="Share post"
             title="Share post or copy link"
             ref={shareButtonRef}
@@ -547,12 +550,22 @@ export default function PostActions({ post, compact = false, onCommentClick }: P
             )}
           </button>
           {shareMenuOpen && (
-            <>
-              <div
-                className="fixed inset-0 z-40"
-                onClick={() => setShareMenuOpen(false)}
-              />
-              <div className="app-popover-menu absolute right-0 top-full z-50 mt-1 w-48 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 py-1 shadow-xl">
+            <div
+              className="fixed inset-0 z-40"
+              onClick={() => setShareMenuOpen(false)}
+            />
+          )}
+          <AnimatePresence initial={false}>
+            {shareMenuOpen && (
+              <motion.div
+                key="post-share-menu"
+                className="app-popover-menu absolute right-0 top-full z-50 mt-1 w-48 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 py-1 shadow-xl"
+                data-motion-managed="true"
+                variants={shouldReduceMotion ? undefined : motionVariants.popover}
+                initial={shouldReduceMotion ? false : "hidden"}
+                animate={shouldReduceMotion ? undefined : "visible"}
+                exit={shouldReduceMotion ? undefined : "exit"}
+              >
                 <button
                   onClick={handleShare}
                   className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
@@ -567,16 +580,16 @@ export default function PostActions({ post, compact = false, onCommentClick }: P
                   <Copy size={16} />
                   Copy link
                 </button>
-              </div>
-            </>
-          )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
         <button
           type="button"
           onClick={() => user
             ? setSendSheetOpen(true)
             : navigate("/login", { state: { from: location.pathname } })}
-          className="flex items-center gap-1.5 rounded-full px-3 py-1.5 transition hover:bg-primary/10 group"
+          className="hv-motion-press flex items-center gap-1.5 rounded-full px-3 py-1.5 transition hover:bg-primary/10 group"
           aria-label="Send post via direct message"
           title="Send post in a message"
         >

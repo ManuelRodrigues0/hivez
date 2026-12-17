@@ -1,0 +1,24 @@
+{
+  "checks": [
+    "Email login lands directly on home",
+    "Signed-in auth and completed-onboarding URLs redirect home",
+    "Desktop and tablet chat fits at 1440, 1100, 1024, 900 and 768 pixels",
+    "Conversation search, empty results and unread filters work",
+    "Drafts survive switching threads; Enter sends once; delivery, reactions and reload persistence work",
+    "New conversation uses a keyboard-accessible dialog and live people search",
+    "Rotation keeps the newest message visible, while incoming replies preserve a scrolled reading position",
+    "Mobile inbox/back flow, portrait, landscape, keyboard-sized viewport, long words and multiline composer work",
+    "Login/signup share one persistent bee; instant greeting and privacy retain artwork and size; reduced motion is respected"
+  ],
+  "screenshots": [
+    "chats-desktop-dark",
+    "chats-desktop-light",
+    "chats-mobile-inbox",
+    "chats-mobile-thread",
+    "login-bee-greeting",
+    "login-bee-privacy",
+    "signup-mobile"
+  ],
+  "errors": [],
+  "note": "Real app and Firebase SDK against local demo emulators. No production account or message used."
+}

@@ -16,6 +16,7 @@ import {
   type ThemeEffect,
   type ThemeEffects,
 } from "@/theme/effects";
+import { MOTION } from "@/theme/motion";
 
 type Theme = "dark" | "light" | "system";
 export type PublicTheme = "light" | "forest" | "midnight";
@@ -65,8 +66,8 @@ const ThemeContext = createContext<ThemeContextType>({
   reloadDevicePreferences: () => {},
 });
 
-const TRANSITION_DURATION = 520;
-const EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+const TRANSITION_DURATION = MOTION.duration.theme * 1000;
+const EASING = `cubic-bezier(${MOTION.easing.enter.join(", ")})`;
 
 function getSystemTheme(): "dark" | "light" {
   if (typeof window === "undefined") return "dark";

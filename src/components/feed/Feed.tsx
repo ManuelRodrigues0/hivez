@@ -38,7 +38,11 @@ export interface FeedPost {
   views?: number;
   impressions?: number;
   confirmations?: number;
-  urgency?: number;
+  urgency?: number | "normal" | "important" | "urgent";
+  postType?: string;
+  issueCategory?: string;
+  issueCategoryTitle?: string;
+  reportStatus?: string;
   createdAt: TimestampLike | null;
   category?: string;
   sensitive?: boolean;

@@ -27,7 +27,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (!saved) return;
     try {
-      setState({ status: "manual", location: createLocationSnapshot(JSON.parse(saved)) });
+      setState({ status: "manual", location: createLocationSnapshot({ ...JSON.parse(saved), source: "manual" }) });
     } catch {
       localStorage.removeItem(STORAGE_KEY);
     }
@@ -51,7 +51,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setManualLocation = useCallback((location: LocationSnapshot) => {
-    const snapshot = createLocationSnapshot(location);
+    const snapshot = createLocationSnapshot({ ...location, source: "manual" });
     localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
     setState({ status: "manual", location: snapshot });
   }, []);

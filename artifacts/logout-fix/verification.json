@@ -1,0 +1,14 @@
+{
+  "checks": [
+    "Navigation logout from /chats opens public home without a 404 flash",
+    "Navigation logout from /profile opens public home without a 404 flash",
+    "Settings sign-out opens public home without a 404 flash",
+    "Account access sign-out confirmation opens public home without a 404 flash",
+    "Signed-out account links redirect safely; stale account URLs do not display a 404",
+    "Genuinely unknown URLs retain the 404 page",
+    "Login and signup use the original bee artwork, greeting, flight and held privacy animation",
+    "Mobile menu logout opens public home without a 404 flash"
+  ],
+  "errors": [],
+  "note": "Local Firebase demo emulators only; no production account used."
+}

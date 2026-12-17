@@ -44,7 +44,7 @@ const CommentComposer = forwardRef<
     ref
   ) => {
     return (
-      <div className="sticky bottom-0 border-t border-zinc-800 dark:border-zinc-800 border-zinc-200 bg-white dark:bg-black/95 backdrop-blur-xl">
+      <div className="border-t border-zinc-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-zinc-800 dark:bg-black/95 backdrop-blur-xl">
         {replyToLabel && (
           <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-xl bg-zinc-100 px-3 py-2 dark:bg-zinc-900">
             <p className="min-w-0 truncate text-xs font-semibold text-zinc-600 dark:text-zinc-300">
@@ -87,7 +87,7 @@ const CommentComposer = forwardRef<
           </div>
         )}
 
-        <div className="flex items-end gap-3 p-4">
+        <div className="flex items-end gap-3 p-3 sm:p-4">
           <textarea
             ref={ref}
             value={value}
@@ -109,7 +109,7 @@ const CommentComposer = forwardRef<
                 onSend();
               }
             }}
-            className="max-h-40 min-h-[48px] flex-1 resize-none rounded-2xl bg-zinc-100 dark:bg-zinc-900 px-4 py-3 text-zinc-900 dark:text-white outline-none placeholder:text-zinc-500 dark:placeholder:text-zinc-400"
+            className="max-h-40 min-h-[48px] flex-1 resize-none rounded-2xl bg-zinc-100 dark:bg-zinc-900 px-4 py-3 text-base text-zinc-900 dark:text-white outline-none placeholder:text-zinc-500 dark:placeholder:text-zinc-400"
           />
 
           <button

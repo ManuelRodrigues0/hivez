@@ -417,11 +417,11 @@ describe("Device preferences", () => {
     expect(localStorage.getItem("hivez-appearance-theme")).toBe("minecraft");
     expect(
       document.documentElement.style.getPropertyValue("--edition-bg"),
-    ).toBe("#edf2e6");
+    ).toBe("#f0f2e9");
     fireEvent.click(screen.getByRole("button", { name: /Dark A softer glow/ }));
     expect(
       document.documentElement.style.getPropertyValue("--edition-bg"),
-    ).toBe("#111c16");
+    ).toBe("#121a1d");
     fireEvent.click(
       screen.getByRole("switch", { name: "Theme details", exact: true }),
     );

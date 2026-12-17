@@ -1,0 +1,47 @@
+.mc-block { shape-rendering: geometricPrecision; }
+.mc-place-block { transform-origin: 80px 110px; animation: mc-place 1150ms cubic-bezier(.2,.8,.25,1) both; }
+.mc-placement-ring { transform-origin: 80px 123px; animation: mc-impact 1100ms ease-out both; }
+.mc-diamond-glint { transform-origin: 116px 47px; animation: mc-glint 1150ms ease-out both; }
+.mc-pixel { animation: mc-pixel 1000ms ease-out both; }
+.mc-pixel-one { --mc-x: -12px; --mc-y: -7px; }
+.mc-pixel-two { --mc-x: 13px; --mc-y: -12px; animation-delay: 50ms; }
+.mc-pixel-three { --mc-x: -5px; --mc-y: -16px; animation-delay: 90ms; }
+.mc-world-sapling { transform-origin: 120px 72px; }
+.theme-scene[data-scene="minecraft"][data-scene-mode="loader"] .mc-world-block {
+  animation: mc-world-build 2.8s ease-in-out infinite;
+  animation-delay: calc(var(--scene-i) * 120ms);
+}
+.theme-scene[data-scene="minecraft"][data-scene-mode="loader"] .mc-world-sapling { animation: mc-sapling 2.8s ease-in-out infinite; }
+@keyframes mc-place {
+  0%, 8% { opacity: 0; transform: translateY(-18px) scale(.82); }
+  30% { opacity: 1; transform: translateY(2px) scale(1.02,.97); }
+  43%, 68% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-3px) scale(.96); }
+}
+@keyframes mc-impact {
+  0%, 23% { opacity: 0; transform: scale(.55); }
+  36% { opacity: .45; }
+  74%, 100% { opacity: 0; transform: scale(1.2); }
+}
+@keyframes mc-glint {
+  0%, 28% { opacity: 0; transform: translateY(8px) scale(.4); }
+  48%, 65% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-9px) scale(.8); }
+}
+@keyframes mc-pixel {
+  0%, 25% { opacity: 0; transform: translate(0,8px); }
+  40% { opacity: .85; }
+  100% { opacity: 0; transform: translate(var(--mc-x),var(--mc-y)); }
+}
+@keyframes mc-world-build {
+  0%, 9%, 100% { opacity: .2; transform: translateY(10px); }
+  28%, 82% { opacity: 1; transform: translateY(0); }
+}
+@keyframes mc-sapling {
+  0%, 28%, 100% { opacity: 0; transform: scaleY(.5); }
+  48%, 83% { opacity: 1; transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc-tap-signature *, .mc-world-block, .mc-world-sapling { animation: none !important; }
+}
+.reduce-motion :is(.mc-tap-signature *, .mc-world-block, .mc-world-sapling) { animation: none !important; }

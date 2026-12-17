@@ -1,13 +1,16 @@
 import { X } from "lucide-react";
+import ContextualHelpButton from "@/components/help/ContextualHelpButton";
 
 interface Props {
   count: number;
   onClose: () => void;
+  titleId: string;
 }
 
 export default function CommentHeader({
   count,
   onClose,
+  titleId,
 }: Props) {
   return (
     <header className="sticky top-0 z-30 border-b border-zinc-800 dark:border-zinc-800 border-zinc-200 bg-white dark:bg-black/95 backdrop-blur-xl">
@@ -18,11 +21,11 @@ export default function CommentHeader({
 
       <div className="flex items-center justify-between px-5 py-4">
 
-        <div className="w-8" />
+        <ContextualHelpButton area="comments" />
 
         <div className="text-center">
 
-          <h2 className="text-lg font-bold text-zinc-900 dark:text-white">
+          <h2 id={titleId} className="text-lg font-bold text-zinc-900 dark:text-white">
             Replies
           </h2>
 

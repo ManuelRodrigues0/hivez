@@ -16,6 +16,8 @@ export interface GeoPointLike {
 }
 
 export interface LocationSnapshot extends GeoPointLike {
+  source?: "camera" | "device" | "manual";
+  capturedAt?: number;
   accuracy?: number;
   address?: string;
   area?: string;
@@ -55,6 +57,8 @@ export function normalizeLocation(input: unknown): LocationSnapshot | null {
   return {
     latitude,
     longitude,
+    source: ["camera", "device", "manual"].includes(data.source) ? data.source : undefined,
+    capturedAt: typeof data.capturedAt === "number" ? data.capturedAt : undefined,
     accuracy: typeof data.accuracy === "number" ? data.accuracy : undefined,
     address: typeof data.address === "string" ? data.address : undefined,
     area: typeof data.area === "string" ? data.area : undefined,
@@ -74,6 +78,8 @@ export function createLocationSnapshot(input: LocationSnapshot): LocationSnapsho
   return {
     latitude: input.latitude,
     longitude: input.longitude,
+    source: input.source,
+    capturedAt: input.capturedAt,
     accuracy: input.accuracy,
     address: input.address?.trim() || undefined,
     area: input.area?.trim() || undefined,
@@ -115,7 +121,7 @@ export function formatDistance(km: number | null | undefined) {
   return `${Math.round(km)} km away`;
 }
 
-export async function detectBrowserLocation(): Promise<LocationSnapshot> {
+export async function detectBrowserLocation(options: { maximumAge?: number } = {}): Promise<LocationSnapshot> {
   if (!("geolocation" in navigator)) {
     throw Object.assign(new Error("This browser does not support location."), { code: "unsupported" });
   }
@@ -128,6 +134,7 @@ export async function detectBrowserLocation(): Promise<LocationSnapshot> {
             latitude: position.coords.latitude,
             longitude: position.coords.longitude,
             accuracy: position.coords.accuracy,
+            source: "device",
             timestamp: position.timestamp,
           }),
         );
@@ -136,7 +143,7 @@ export async function detectBrowserLocation(): Promise<LocationSnapshot> {
         const code = error.code === error.PERMISSION_DENIED ? "denied" : error.code === error.TIMEOUT ? "timeout" : "unavailable";
         reject(Object.assign(new Error(error.message), { code }));
       },
-      { enableHighAccuracy: true, timeout: 9000, maximumAge: 120000 },
+      { enableHighAccuracy: true, timeout: 9000, maximumAge: options.maximumAge ?? 120000 },
     );
   });
 }

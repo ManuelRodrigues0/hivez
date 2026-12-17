@@ -1,0 +1,9 @@
+{
+  "checks": [
+    "Actual camera GPS and native server timestamps persist, the exact pin opens, and the new report remains in the 24-hour filter",
+    "Gallery uploads never inherit the current device or camera-capture location",
+    "Mobile map, expandable list, selected incident, keyboard-sized viewport and landscape fit without overflow"
+  ],
+  "errors": [],
+  "note": "Actual browser, camera capture and Firebase SDK against local demo emulators. Cloudinary upload and image-verification responses are deterministic fixtures; no production post or upload."
+}

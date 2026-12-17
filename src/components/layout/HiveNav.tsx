@@ -55,7 +55,7 @@ export default function HiveNav({
             aria-label={label}
             onClick={onClose}
             className={({ isActive }) =>
-              `hv-nav-link ${isActive ? "is-active" : ""}`
+              `hv-nav-link hv-motion-press ${isActive ? "is-active" : ""}`
             }
           >
             <Icon size={19} strokeWidth={1.65} aria-hidden="true" />
@@ -106,14 +106,14 @@ export default function HiveNav({
           onClick={onClose}
           title={collapsed ? "Settings" : undefined}
           aria-label="Settings"
-          className="hv-nav-link"
+          className="hv-nav-link hv-motion-press"
         >
           <Settings size={19} strokeWidth={1.65} aria-hidden="true" />
           <span>Settings</span>
         </NavLink>
         <button
           onClick={onLogout}
-          className="hv-nav-link hv-logout"
+          className="hv-nav-link hv-logout hv-motion-press"
           title={collapsed ? "Log out" : undefined}
           aria-label="Log out"
         >

@@ -147,7 +147,7 @@ export function ThemeTapEffects() {
   return <TapEffects theme={appearanceTheme} mode={resolvedTheme} />;
 }
 
-/** One short response per action/route. No cursor replacement or animation loop. */
+/** Page changes use a quiet header trace; signatures appear only on actions. */
 export default function ThemeExperience({
   modeOverride,
 }: {
@@ -187,11 +187,6 @@ export default function ThemeExperience({
           style={themePreviewStyle(getAppearanceTheme(appearanceTheme)[mode])}
         >
           <div className="theme-arrival-trace" />
-          {appearanceTheme !== "hivez" && (
-            <div className="theme-arrival-glyph">
-              <ThemeDetailGlyph theme={appearanceTheme} />
-            </div>
-          )}
         </div>
       )}
     </div>

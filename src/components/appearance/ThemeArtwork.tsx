@@ -9,10 +9,10 @@ export default function ThemeArtwork({
   motif: ThemeMotif;
   className?: string;
 }) {
-  if (motif === "web" || motif === "aurora")
+  if (motif === "web" || motif === "aurora" || motif === "voxel")
     return (
       <ThemeScene
-        theme={motif === "web" ? "spider-man" : "aurora"}
+        theme={motif === "web" ? "spider-man" : motif === "voxel" ? "minecraft" : "aurora"}
         className={`theme-artwork ${className}`}
       />
     );
@@ -246,46 +246,6 @@ export default function ThemeArtwork({
               fillOpacity={i === 0 ? ".25" : ".08"}
             />
           ))}
-        </>
-      )}
-      {motif === "voxel" && (
-        <>
-          <g
-            fill="var(--edition-secondary)"
-            stroke="var(--edition-bg)"
-            strokeWidth="2"
-          >
-            <path d="M35 188h58v-36h59v-38h59v38h58v36h58v63H35Z" />
-            <path
-              d="M93 152v99m59-137v137m59-99v99m58-63v63M35 214h292"
-              opacity=".45"
-            />
-          </g>
-          <path
-            d="M35 188h58v-36h59v-38h59v38h58v36h58v14h-72v-36h-58v-38h-31v38h-59v36H35Z"
-            fill="currentColor"
-          />
-          <g fill="currentColor" opacity=".3">
-            <rect x="52" y="225" width="12" height="12" />
-            <rect x="172" y="190" width="12" height="12" />
-            <rect x="289" y="226" width="12" height="12" />
-          </g>
-          <path d="M245 50h40v40h-40Z" fill="currentColor" opacity=".7" />
-          <path
-            d="M65 65h40V50h20v15h20v18H65Z"
-            fill="var(--edition-text)"
-            opacity=".15"
-          />
-          <path
-            d="m181 45 20 12v23l-20 12-20-12V57Z"
-            fill="currentColor"
-            opacity=".6"
-          />
-          <path
-            d="m161 57 20 12 20-12m-20 12v23"
-            stroke="var(--edition-bg)"
-            strokeWidth="2"
-          />
         </>
       )}
     </svg>

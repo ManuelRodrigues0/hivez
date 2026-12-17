@@ -27,7 +27,9 @@ import {
 } from "lucide-react";
 import { createIssueCommunityForPost, getUserSummary } from "@/services/volunteering";
 import { useUserLocation } from "@/context/LocationContext";
-import { createLocationSnapshot, locationLabel, type LocationSnapshot } from "@/services/location";
+import { createLocationSnapshot, isValidCoordinate, locationLabel, normalizeLocation, type LocationSnapshot } from "@/services/location";
+import { capturePhotoLocation } from "@/services/captureLocation";
+import { cleanUndefined } from "@/services/firestoreData";
 import { REPORT_CATEGORIES, getReportCategory, type ReportCategoryConfig, type ReportUrgency } from "@/config/reportCategories";
 import { validateReportMedia, type MediaValidationResult } from "@/services/mediaValidation";
 import { verifyReportEvidence, type ReportVerificationResult } from "@/services/reportVerification";
@@ -63,14 +65,16 @@ function CreateWorkspace() {
   const isTextMode = state?.textMode;
   const media: File | File[] | undefined = state?.media;
   const textContent: string | undefined = state?.text;
+  const capturedLocation = state?.captureSource === "camera" ? normalizeLocation(state?.capturedLocation) : null;
+  const initialLocation = state?.captureSource === "camera" ? capturedLocation : isReportMode || media ? null : normalizePrivacy(profileCtx).locationSharing ? userLocation.location : null;
   const [postFiles, setPostFiles] = useState<File[]>(() => Array.isArray(media) ? media : media ? [media] : []);
   const [postError, setPostError] = useState("");
 
   const [caption, setCaption] = useState(textContent || "");
   const [posting, setPosting] = useState(false);
   const [category, setCategory] = useState(COMMUNITIES[0].id);
-  const [location, setLocation] = useState(() => normalizePrivacy(profileCtx).locationSharing && userLocation.location ? locationLabel(userLocation.location) : "");
-  const [locationSnapshot, setLocationSnapshot] = useState<LocationSnapshot | null>(() => normalizePrivacy(profileCtx).locationSharing ? userLocation.location : null);
+  const [location, setLocation] = useState(() => initialLocation ? locationLabel(initialLocation) : "");
+  const [locationSnapshot, setLocationSnapshot] = useState<LocationSnapshot | null>(initialLocation);
   const [mutedVideos, setMutedVideos] = useState<Set<number>>(new Set());
   const [sensitivePost, setSensitivePost] = useState(false);
 
@@ -82,6 +86,7 @@ function CreateWorkspace() {
   const [verificationBusy, setVerificationBusy] = useState(false);
   const [evidenceBusy, setEvidenceBusy] = useState(false);
   const evidenceRequest = useRef(0);
+  const locationVersion = useRef(0);
   const [reportDescription, setReportDescription] = useState("");
   const [reportUrgency, setReportUrgency] = useState<ReportUrgency>("normal");
   const [reportFields, setReportFields] = useState<Record<string, string>>({});
@@ -157,13 +162,16 @@ function CreateWorkspace() {
   }
 
   function removePostFile(index: number) {
+    if (index === 0 && locationSnapshot?.source === "camera") { setLocationSnapshot(null); setLocation(""); }
     setPostFiles(current => current.filter((_, itemIndex) => itemIndex !== index));
     setMutedVideos(current => new Set([...current].filter(item => item !== index).map(item => item > index ? item - 1 : item)));
   }
 
   async function detectPostLocation() {
+    const version = ++locationVersion.current;
     logReport("Location detection requested");
     const detected = await userLocation.requestLocation();
+    if (version !== locationVersion.current) return;
     if (!detected) {
       logReport("Location detection unavailable or denied");
       return;
@@ -183,9 +191,16 @@ function CreateWorkspace() {
   }
 
   function applyManualCoordinates() {
+    locationVersion.current += 1;
     const match = location.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
     if (!match) return;
+    if (!isValidCoordinate(Number(match[1]), Number(match[2]))) {
+      if (isReportMode) setReportError("Enter valid coordinates: latitude from -90 to 90, longitude from -180 to 180.");
+      else setPostError("Those coordinates are outside the map. Check the latitude and longitude.");
+      return;
+    }
     const snapshot = createLocationSnapshot({
+      source: "manual",
       latitude: Number(match[1]),
       longitude: Number(match[2]),
       address: location.trim(),
@@ -194,6 +209,13 @@ function CreateWorkspace() {
     setLocationSnapshot(snapshot);
     userLocation.setManualLocation(snapshot);
     logReport(`Manual location applied: ${snapshot.latitude.toFixed(5)}, ${snapshot.longitude.toFixed(5)}`);
+  }
+
+  function changeLocation(value: string) {
+    locationVersion.current += 1;
+    setLocationBusy(false);
+    setLocation(value);
+    setLocationSnapshot(null);
   }
 
   async function uploadFilesToCloudinary(files: File[]) {
@@ -331,9 +353,14 @@ function CreateWorkspace() {
     }
   }
 
-  async function handleReportFile(file: File | undefined | null) {
+  async function handleReportFile(file: File | undefined | null, source: "camera" | "gallery" = "gallery", savedLocation?: LocationSnapshot | null) {
     if (!file) return;
     const request = ++evidenceRequest.current;
+    const gpsVersion = ++locationVersion.current;
+    const captureLocation = source === "camera" ? savedLocation !== undefined ? Promise.resolve(savedLocation) : capturePhotoLocation() : Promise.resolve(null);
+    setLocationSnapshot(null);
+    setLocation("");
+    setLocationBusy(source === "camera");
     setEvidenceBusy(true);
     logReport(`Evidence selected: ${file.type}, ${Math.round(file.size / 1024)} KB`);
     setReportError("");
@@ -344,6 +371,7 @@ function CreateWorkspace() {
     setEvidenceBusy(false);
     setMediaValidation(validation);
     if (!validation.ok) {
+      setLocationBusy(false);
       logReport(`Evidence validation blocked: ${validation.blockingError || "unknown reason"}`);
       setReportError(validation.blockingError || "This file cannot be used.");
       return;
@@ -351,6 +379,10 @@ function CreateWorkspace() {
 
     setReportFile(file);
     logReport(validation.warnings.length ? `Evidence accepted with warnings: ${validation.warnings.join("; ")}` : "Evidence accepted");
+    const point = await captureLocation;
+    if (request !== evidenceRequest.current) return;
+    setLocationBusy(false);
+    if (point && gpsVersion === locationVersion.current) { setLocationSnapshot(point); setLocation(locationLabel(point)); }
   }
 
   async function runVerification() {
@@ -383,11 +415,15 @@ function CreateWorkspace() {
     setSelectedReportCategory(nextCategory);
     setCategory(nextCategory.communityId);
     setReportFields({});
-    setReportFile(null);
+    const keepCapture = !selectedReportCategory && state?.captureSource === "camera" && reportFile;
+    setLocationBusy(false);
+    if (!keepCapture && locationSnapshot?.source === "camera") { locationVersion.current += 1; setLocationSnapshot(null); setLocation(""); }
+    setReportFile(keepCapture || null);
     setMediaValidation(null);
     setVerification(null);
     setReportError("");
     setReportStep(nextCategory.requiresMedia || nextCategory.cameraAllowed || nextCategory.galleryAllowed ? "media" : "details");
+    if (keepCapture) void handleReportFile(keepCapture, "camera", capturedLocation);
   }
 
   function updateReportField(id: string, value: string) {
@@ -555,6 +591,7 @@ function CreateWorkspace() {
         hashtags: extractHashtags(captionText),
         category: selectedReportCategory.communityId,
         postType: "photo_report",
+        reportStatus: "REPORTED",
         issueCategory: selectedReportCategory.id,
         issueCategoryTitle: selectedReportCategory.title,
         reportFields,
@@ -619,7 +656,7 @@ function CreateWorkspace() {
       });
 
       await updateDoc(doc(db, "users", user.uid), { posts: increment(1) });
-      navigate("/");
+      navigate(state?.returnToMap && locationSnapshot ? `/map?post=${encodeURIComponent(postRef.id)}&lat=${locationSnapshot.latitude}&lng=${locationSnapshot.longitude}` : "/");
     } catch (error) {
       console.error(error);
       setReportError("Report submission failed. Please try again.");
@@ -639,7 +676,7 @@ function CreateWorkspace() {
     visibility={visibilityForProfile(profileCtx)}
     caption={caption} onCaption={setCaption}
     category={category} onCategory={setCategory}
-    location={location} onLocation={value => { setLocation(value); setLocationSnapshot(null); }}
+    location={location} onLocation={changeLocation}
     locationSummary={locationSnapshot ? locationLabel(locationSnapshot, location) : "Optional. Coordinates help neighbours find this on the map."}
     onLocationBlur={applyManualCoordinates} onDetect={detectReportLocation} locationBusy={locationBusy}
     sensitive={sensitivePost} onSensitive={setSensitivePost}
@@ -662,8 +699,8 @@ function CreateWorkspace() {
 
     return (
       <main className="hv-dispatch dispatch-report">
-        <ComposerHeader label="A LOCAL REPORT / ONE STEP TOWARD CHANGE" onBack={goBack} />
-        <div className="dispatch-page-title"><div><p className="dispatch-eyebrow">THE LOCAL DISPATCH / PHOTO REPORT</p><h1>Notice it. Share it. <em>Change it.</em></h1></div><span className="dispatch-draft-status"><i /> Unpublished</span></div>
+        <ComposerHeader label="PHOTO REPORT" onBack={goBack} />
+        <div className="dispatch-page-title"><div><p className="dispatch-eyebrow">NEW ISSUE REPORT</p><h1>Report a local issue</h1></div><span className="dispatch-draft-status"><i /> Unpublished</span></div>
         <nav className="dispatch-progress" aria-label="Report progress"><ol>
           {reportSteps.map((step, index) => <li key={step} className={step === reportStep ? "is-current" : stepOrder(step) < stepOrder(reportStep) ? "is-complete" : ""}>
             <button type="button" aria-current={step === reportStep ? "step" : undefined} disabled={stepOrder(step) > stepOrder(reportStep) || posting || verificationBusy} onClick={() => { setReportError(""); setReportStep(step); }}><span>{stepOrder(step) < stepOrder(reportStep) ? <Check size={13} /> : String(index + 1).padStart(2, "0")}</span>{stepLabel(step)}</button>
@@ -694,15 +731,15 @@ function CreateWorkspace() {
               <h2 tabIndex={-1} className="dispatch-stage-title">{currentCategory.mediaTitle}</h2>
               <p className="mt-2 text-sm text-muted-foreground">{currentCategory.mediaHelp}</p>
 
-              {!reportFile && <div className="dispatch-evidence-empty"><ImagePlus size={35} strokeWidth={1.1} /><strong>Every picture gives us a starting point.</strong><span>Choose a clear photo or video. Keep the useful details in view.</span></div>}
+              {!reportFile && <div className="dispatch-evidence-empty"><ImagePlus size={35} strokeWidth={1.1} /><strong>No evidence attached yet.</strong><span>Choose a clear photo or video that shows the issue and nearby context.</span></div>}
 
               <div className="dispatch-evidence-actions">
-                {currentCategory.cameraAllowed && <ReportAction disabled={verificationBusy || evidenceBusy} onClick={() => cameraInputRef.current?.click()} icon={Camera} label={currentCategory.cameraLabel || "Open Camera"} />}
+                {currentCategory.cameraAllowed && <ReportAction disabled={verificationBusy || evidenceBusy} onClick={() => cameraInputRef.current?.click()} icon={Camera} label="Take photo + location" />}
                 {currentCategory.galleryAllowed && <ReportAction disabled={verificationBusy || evidenceBusy} onClick={() => galleryInputRef.current?.click()} icon={ImagePlus} label={currentCategory.galleryLabel || "Choose from Gallery"} />}
                 {currentCategory.videoAllowed && <ReportAction disabled={verificationBusy || evidenceBusy} onClick={() => videoInputRef.current?.click()} icon={FileVideo} label={currentCategory.videoLabel || "Upload Video"} />}
               </div>
 
-              <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(event) => { void handleReportFile(event.target.files?.[0]); event.target.value = ""; }} />
+              <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(event) => { void handleReportFile(event.target.files?.[0], "camera"); event.target.value = ""; }} />
               <input ref={galleryInputRef} type="file" accept="image/*" className="hidden" onChange={(event) => { void handleReportFile(event.target.files?.[0]); event.target.value = ""; }} />
               <input ref={videoInputRef} type="file" accept="video/*" className="hidden" onChange={(event) => { void handleReportFile(event.target.files?.[0]); event.target.value = ""; }} />
               {evidenceBusy && <p className="dispatch-stage-copy" role="status">Reading your evidence…</p>}
@@ -792,10 +829,10 @@ function CreateWorkspace() {
           {reportStep === "location" && currentCategory && (
             <section>
               <h2 tabIndex={-1} className="dispatch-stage-title">Where did this happen?</h2>
-              <p className="mt-2 text-sm text-muted-foreground">Use your current location or type an area. Coordinates help this report appear on the Hivez map.</p>
+              <p className="mt-2 text-sm text-muted-foreground">{locationSnapshot?.source === "camera" ? "The place was saved with your camera photo. Keep it, or correct it below." : "Choose where this happened. Gallery uploads need a location you add; an area name alone won't place a pin."}</p>
               <div className="mt-5 flex flex-col gap-3">
                 <div className="flex gap-2">
-                  <input type="text" aria-label="Report location" placeholder="Area, city or lat,lng" value={location} onChange={(event) => { setLocation(event.target.value); setLocationSnapshot(null); }} onBlur={applyManualCoordinates} className="min-w-0 flex-1 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-foreground outline-none transition focus:border-primary/50" />
+                  <input type="text" aria-label="Report location" placeholder="Area, city or lat,lng" value={location} onChange={(event) => changeLocation(event.target.value)} onBlur={applyManualCoordinates} className="min-w-0 flex-1 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-foreground outline-none transition focus:border-primary/50" />
                   <button type="button" onClick={detectReportLocation} className="inline-flex items-center gap-2 rounded-2xl border border-border px-4 text-sm font-semibold">
                     {locationBusy ? <Loader2 size={16} className="animate-spin" /> : <LocateFixed size={16} />}
                     Detect
@@ -803,11 +840,11 @@ function CreateWorkspace() {
                 </div>
                 <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <MapPin size={14} />
-                  {locationSnapshot ? `${locationLabel(locationSnapshot, location)} (${locationSnapshot.latitude.toFixed(5)}, ${locationSnapshot.longitude.toFixed(5)})` : "Location permission is optional. You can continue with a typed location."}
+                  {locationBusy ? "Saving your photo's location…" : locationSnapshot ? `${locationSnapshot.source === "camera" ? "Photo location saved" : locationLabel(locationSnapshot, location)} (${locationSnapshot.latitude.toFixed(5)}, ${locationSnapshot.longitude.toFixed(5)})` : "Use Detect or enter latitude,longitude to place a pin. You can also share without a map pin."}
                 </p>
               </div>
               <div className="mt-6 flex justify-end">
-                <button type="button" onClick={() => setReportStep("details")} className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground">Continue</button>
+                <button type="button" disabled={locationBusy} onClick={() => setReportStep("details")} className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">{locationBusy ? "Saving photo location…" : "Continue"}</button>
               </div>
             </section>
           )}
@@ -996,8 +1033,8 @@ function CreateWorkspace() {
           <aside className="dispatch-sidebar dispatch-report-sidebar">
             <span className="dispatch-eyebrow">YOUR REPORT, TAKING SHAPE</span>
             <div className="dispatch-report-summary">
-              {reportFile ? <div className="dispatch-summary-image">{reportFile.type.startsWith("video") ? <video src={reportPreviewUrl} muted playsInline preload="metadata" /> : <img src={reportPreviewUrl} alt="Your report evidence" />}<span>{reportFile.type.startsWith("video") ? "VIDEO EVIDENCE" : "PHOTO EVIDENCE"}</span></div> : <div className="dispatch-summary-placeholder"><Camera size={27} strokeWidth={1.2} /><p>A small observation.<br /><em>A starting point.</em></p></div>}
-              <div className="dispatch-summary-copy"><span className="dispatch-hive-label">{currentCategory?.title || "FIND YOUR HIVE"}</span><p>{reportDescription || "The things you notice can become the things we change together."}</p>{location && <span className="dispatch-preview-place"><MapPin size={14} />{location}</span>}</div>
+              {reportFile ? <div className="dispatch-summary-image">{reportFile.type.startsWith("video") ? <video src={reportPreviewUrl} muted playsInline preload="metadata" /> : <img src={reportPreviewUrl} alt="Your report evidence" />}<span>{reportFile.type.startsWith("video") ? "VIDEO EVIDENCE" : "PHOTO EVIDENCE"}</span></div> : <div className="dispatch-summary-placeholder"><Camera size={27} strokeWidth={1.2} /><p>No evidence attached yet.</p></div>}
+              <div className="dispatch-summary-copy"><span className="dispatch-hive-label">{currentCategory?.title || "SELECT A CATEGORY"}</span><p>{reportDescription || "Add a description of the issue."}</p>{location && <span className="dispatch-preview-place"><MapPin size={14} />{location}</span>}</div>
             </div>
             <DispatchChecklist items={[
               { label: currentCategory ? currentCategory.title : "Find the people who care", complete: Boolean(currentCategory) },
@@ -1064,22 +1101,6 @@ function verificationTitle(verification: ReportVerificationResult) {
 
 function logReport(message: string) {
   console.info(`[Report] ${message}`);
-}
-
-function cleanUndefined<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return value.map((item) => cleanUndefined(item)).filter((item) => item !== undefined) as T;
-  }
-
-  if (value && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value)
-        .filter(([, entry]) => entry !== undefined)
-        .map(([key, entry]) => [key, cleanUndefined(entry)]),
-    ) as T;
-  }
-
-  return value;
 }
 
 /** Compresses an optional report image for the OmniRoute new-issue analysis. */

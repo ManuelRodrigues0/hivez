@@ -1,8 +1,7 @@
 import PostActions from "@/components/feed/PostActions";
-/* eslint-disable react-hooks/set-state-in-effect */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { BadgeCheck, Image as ImageIcon, Layers, Play, Sparkles } from "lucide-react";
+import { BadgeCheck, EyeOff, Image as ImageIcon, Layers, Play, Sparkles } from "lucide-react";
 import { listenToAccessiblePosts } from "@/services/accessiblePosts";
 
 import HivezLoader from "@/components/common/HivezLoader";
@@ -15,7 +14,7 @@ import {
   rankFeedPosts,
   type FeedContextBundle,
 } from "@/services/feedRanking";
-import { filterVisiblePosts } from "@/services/privacy";
+import { sensitiveContentPreference } from "@/services/privacy";
 
 function mediaFor(post: FeedPost) {
   const item = post.mediaItems?.[0];
@@ -27,65 +26,66 @@ function mediaFor(post: FeedPost) {
 
 export default function ExploreGrid() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { location } = useUserLocation();
-  const [posts, setPosts] = useState<FeedPost[]>([]);
+  const [rows, setRows] = useState<FeedPost[]>([]);
+  const [bundle, setBundle] = useState<FeedContextBundle | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [brokenMedia, setBrokenMedia] = useState<Record<string, boolean>>({});
-  const bundleRef = useRef<FeedContextBundle | null>(null);
+  const [brokenMedia, setBrokenMedia] = useState<Record<string, string>>({});
+  const [retry, setRetry] = useState(0);
+  const preference = sensitiveContentPreference(profile);
+  const posts = useMemo(() => {
+    const visible = rows.filter(post => !(post.sensitive && preference === "hide"));
+    return (bundle && bundle.uid === user?.uid ? rankFeedPosts(visible, bundle) : visible).slice(0, 60);
+  }, [rows, bundle, user?.uid, preference]);
 
   const authorIds = useMemo(() => [...new Set(posts.map((post) => post.uid).filter(Boolean))].slice(0, 60), [posts]);
   const liveProfiles = useLiveProfiles(authorIds);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError("");
-
     loadFeedBundle({ uid: user?.uid, location })
-      .then(async ({ bundle, recent }) => {
-        if (!active) return;
-        bundleRef.current = bundle;
-        const visible = await filterVisiblePosts(user?.uid, recent);
-        if (!active) return;
-        setPosts(rankFeedPosts(visible, bundle).slice(0, 60));
-      })
-      .catch((err) => {
-        console.error("Explore load failed:", err);
-        if (active) setError("Explore could not load right now.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+      .then(({ bundle: next }) => {
+        if (active) setBundle(next);
+      }).catch(() => {
+        // Live accessible posts remain available if ranking context cannot load.
       });
 
     return () => {
       active = false;
     };
-  }, [location, user?.uid]);
+  }, [location, user?.uid, retry]);
 
   useEffect(() => {
-    let active = true;
+    let failed = false;
+    let emptyTimer: ReturnType<typeof setTimeout>;
     const unsubscribe = listenToAccessiblePosts(
-      {viewerId:user?.uid},
-      async (live) => {
-        const bundle = bundleRef.current;
-        if (!bundle) return;
-        const visible = await filterVisiblePosts(user?.uid, live);
-        if (!active) return;
-        setPosts(rankFeedPosts(visible, bundle).slice(0, 60));
+      { viewerId: user?.uid },
+      (live) => {
+        clearTimeout(emptyTimer);
+        // The live audience is authoritative, so revocations clear immediately.
+        setRows(live);
+        if (live.length) {
+          failed = false;
+          setLoading(false);
+          setError("");
+        } else if (!failed) emptyTimer = setTimeout(() => setLoading(false), 250);
       },
-      (err) => {
-        console.error("Explore listener failed:", err);
-        if (active) setError("Explore updates are temporarily unavailable.");
+      () => {
+        failed = true;
+        clearTimeout(emptyTimer);
+        setRows([]);
+        setLoading(false);
+        setError("Explore could not load right now.");
       }
     );
 
     return () => {
-      active = false;
+      clearTimeout(emptyTimer);
       unsubscribe();
     };
-  }, [user?.uid]);
+  }, [user?.uid, retry]);
 
   if (loading) {
     return (
@@ -100,6 +100,7 @@ export default function ExploreGrid() {
       <div className="flex min-h-[280px] flex-col items-center justify-center px-6 text-center text-zinc-500 dark:text-zinc-400">
         <Sparkles size={30} className="mb-3 text-[#3d654c] dark:text-[#f2c14e]" />
         <p className="text-sm font-bold text-zinc-900 dark:text-white">{error}</p>
+        <button type="button" className="app-secondary-button mt-3" onClick={() => { setLoading(true); setError(""); setRetry(value => value + 1); }}>Try again</button>
       </div>
     );
   }
@@ -119,55 +120,57 @@ export default function ExploreGrid() {
   }
 
   return (
-    <div className="px-2 pb-24 pt-2 sm:px-4">
-      <div className="grid auto-rows-[124px] grid-cols-3 gap-1.5 sm:auto-rows-[180px] sm:gap-2 lg:auto-rows-[210px]">
+    <div className="hv-explore-grid-wrap px-2 pb-24 pt-2 sm:px-4">
+      <div className="hv-explore-grid grid auto-rows-[124px] grid-cols-3 gap-1.5 sm:auto-rows-[180px] sm:gap-2 lg:auto-rows-[210px]">
         {posts.map((post, index) => {
           const media = mediaFor(post);
           const author = liveProfiles[post.uid];
           const isLarge = index % 11 === 0 || index % 11 === 6;
           const hasMultiple = (post.mediaItems?.length || post.mediaUrls?.length || 0) > 1;
-          const mediaBroken = brokenMedia[post.id];
+          const mediaBroken = media && brokenMedia[post.id] === media.url;
+          const blurred = post.sensitive && preference === "blur";
 
           return (
             <article
               key={post.id}
-              className={`group relative min-w-0 overflow-hidden rounded-lg border border-[#1c1d1a]/5 bg-white text-left shadow-2xs transition hover:border-[#3d654c]/30 focus:outline-none focus:ring-2 focus:ring-[#3d654c]/30 dark:border-neutral-800/80 dark:bg-[#121212] dark:focus:ring-[#f2c14e]/30 ${
+              className={`hv-explore-tile ${blurred ? "hv-explore-sensitive" : ""} group relative min-w-0 overflow-hidden rounded-lg border border-[#1c1d1a]/5 bg-white text-left shadow-2xs transition hover:border-[#3d654c]/30 focus:outline-none focus:ring-2 focus:ring-[#3d654c]/30 dark:border-neutral-800/80 dark:bg-[#121212] dark:focus:ring-[#f2c14e]/30 ${
                 isLarge ? "col-span-2 row-span-2" : ""
               }`}
             >
-              <button type="button" className="absolute inset-0 z-10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-current"
-                aria-label={`Open post by ${author?.username || post.username || "Hivez user"}`}
+              <button type="button" className="hv-explore-open absolute inset-0 z-10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-current"
+                aria-label={`Open post by ${author?.username || post.username || "Hivez user"}: ${blurred ? "Sensitive content" : post.caption?.slice(0, 100) || "Community update"}`}
                 onClick={() => navigate(`/post/${post.id}`)} />
               {media && !mediaBroken ? (
                 media.type === "video" ? (
                   <video
                     src={media.url}
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    className={`hv-explore-media ${blurred ? "hv-explore-blurred" : ""} h-full w-full object-cover transition-transform duration-300 group-hover:scale-105`}
                     muted
                     playsInline
                     preload="metadata"
                     disablePictureInPicture
-                    onError={() => setBrokenMedia((current) => ({ ...current, [post.id]: true }))}
+                    onError={() => setBrokenMedia((current) => ({ ...current, [post.id]: media.url }))}
                   />
                 ) : (
                   <img
                     src={media.url}
-                    alt={post.caption || "Hivez post media"}
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    alt={blurred ? "Sensitive photo" : post.caption || "Hivez post media"}
+                    className={`hv-explore-media ${blurred ? "hv-explore-blurred" : ""} h-full w-full object-cover transition-transform duration-300 group-hover:scale-105`}
                     loading="lazy"
-                    onError={() => setBrokenMedia((current) => ({ ...current, [post.id]: true }))}
+                    onError={() => setBrokenMedia((current) => ({ ...current, [post.id]: media.url }))}
                   />
                 )
               ) : (
-                <div className="flex h-full w-full flex-col justify-between bg-[#f7f7f2] p-3 dark:bg-[#181818]">
+                <div className={`hv-explore-text ${blurred ? "hv-explore-blurred" : ""} flex h-full w-full flex-col justify-between bg-[#f7f7f2] p-3 dark:bg-[#181818]`}>
                   <p className="line-clamp-5 text-[11px] font-semibold leading-snug text-[#1c1d1a]/80 dark:text-neutral-200 sm:text-xs">
                     {post.caption || "Community update"}
                   </p>
                   <span className="text-[9px] font-black uppercase tracking-wider text-[#3d654c] dark:text-[#f2c14e]">
-                    Text Post
+                    {mediaBroken ? "Preview unavailable" : "Text Post"}
                   </span>
                 </div>
               )}
+              {blurred && <div className="hv-explore-sensitive-label"><EyeOff size={19} /><span>Sensitive content</span></div>}
 
               <div className="absolute left-2 top-2 flex items-center gap-1">
                 {media?.type === "video" && (
@@ -182,7 +185,7 @@ export default function ExploreGrid() {
                 )}
               </div>
 
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/75 via-black/35 to-transparent p-2 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+              <div className="hv-explore-caption pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/75 via-black/35 to-transparent p-2 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <img
                     src={author?.photoURL || post.photoURL || "https://ui-avatars.com/api/?name=Hivez&background=3d654c&color=fff"}

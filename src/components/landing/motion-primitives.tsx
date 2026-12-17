@@ -1,5 +1,20 @@
-import { motion, useInView, useScroll, useTransform } from "motion/react";
-import { useRef, type ReactNode } from "react";
+import { motion, useInView, useReducedMotion, useScroll, useTransform } from "motion/react";
+import { useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useTheme } from "@/context/ThemeContext";
+import { MOTION } from "@/theme/motion";
+
+function subscribeVisibility(update: () => void) {
+  document.addEventListener("visibilitychange", update);
+  return () => document.removeEventListener("visibilitychange", update);
+}
+
+function getDocumentVisibility() {
+  return !document.hidden;
+}
+
+function getServerVisibility() {
+  return true;
+}
 
 /** Word-by-word mask reveal, the kinetic editorial headline treatment. */
 export function AnimatedHeading({
@@ -15,6 +30,9 @@ export function AnimatedHeading({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, margin: "-12% 0px" });
+  const systemReducedMotion = useReducedMotion();
+  const { reducedMotion: appReducedMotion } = useTheme();
+  const shouldReduceMotion = systemReducedMotion || appReducedMotion;
   const Tag = motion[as];
   const words = text.split(" ");
 
@@ -29,12 +47,12 @@ export function AnimatedHeading({
             <motion.span
               aria-hidden="true"
               className="inline-block"
-              initial={{ y: "110%", rotate: 4 }}
-              animate={inView ? { y: "0%", rotate: 0 } : { y: "110%", rotate: 4 }}
+              initial={shouldReduceMotion ? false : { y: "110%", rotate: 2 }}
+              animate={shouldReduceMotion || inView ? { y: "0%", rotate: 0 } : { y: "110%", rotate: 2 }}
               transition={{
-                duration: 0.9,
-                delay: delay + i * 0.055,
-                ease: [0.16, 1, 0.3, 1],
+                duration: shouldReduceMotion ? 0 : MOTION.duration.surface,
+                delay: shouldReduceMotion ? 0 : delay + i * 0.025,
+                ease: MOTION.easing.enter,
               }}
             >
               {word}
@@ -60,18 +78,23 @@ export function Reveal({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, margin: "-8% 0px" });
+  const systemReducedMotion = useReducedMotion();
+  const { reducedMotion: appReducedMotion } = useTheme();
+  const shouldReduceMotion = systemReducedMotion || appReducedMotion;
 
   return (
     <motion.div
       ref={ref}
       className={className}
-      initial={{ opacity: 0, y, filter: "blur(6px)" }}
-      animate={
-        inView
-          ? { opacity: 1, y: 0, filter: "blur(0px)" }
-          : { opacity: 0, y, filter: "blur(6px)" }
-      }
-      transition={{ duration: 0.85, delay, ease: [0.16, 1, 0.3, 1] }}
+      initial={shouldReduceMotion ? false : { opacity: 0, y: Math.min(y, MOTION.distance.reveal) }}
+      animate={shouldReduceMotion || inView
+        ? { opacity: 1, y: 0 }
+        : { opacity: 0, y: Math.min(y, MOTION.distance.reveal) }}
+      transition={{
+        duration: shouldReduceMotion ? 0 : MOTION.duration.standard,
+        delay: shouldReduceMotion ? 0 : delay,
+        ease: MOTION.easing.enter,
+      }}
     >
       {children}
     </motion.div>
@@ -85,15 +108,23 @@ export function Marquee({
   items: string[];
   reverse?: boolean;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref, { margin: "100px" });
+  const documentVisible = useSyncExternalStore(subscribeVisibility, getDocumentVisibility, getServerVisibility);
   const row = [...items, ...items];
+  const systemReducedMotion = useReducedMotion();
+  const { reducedMotion: appReducedMotion } = useTheme();
+  const shouldReduceMotion = systemReducedMotion || appReducedMotion;
+  const shouldPlay = inView && documentVisible && !shouldReduceMotion;
+  const visibleItems = shouldReduceMotion ? items : row.concat(row);
   return (
-    <div className="relative flex overflow-hidden py-6">
+    <div ref={ref} className="relative flex overflow-hidden py-6">
       <motion.div
         className="flex shrink-0 items-center gap-10 pr-10"
-        animate={{ x: reverse ? ["-50%", "0%"] : ["0%", "-50%"] }}
-        transition={{ duration: 26, ease: "linear", repeat: Infinity }}
+        animate={shouldPlay ? { x: reverse ? ["-50%", "0%"] : ["0%", "-50%"] } : { x: 0 }}
+        transition={shouldPlay ? { duration: 26, ease: "linear", repeat: Infinity } : { duration: 0 }}
       >
-        {row.concat(row).map((item, i) => (
+        {visibleItems.map((item, i) => (
           <span
             key={`${item}-${i}`}
             className="flex items-center gap-10 whitespace-nowrap font-display text-3xl uppercase tracking-tight text-foreground/70 md:text-5xl"
@@ -122,11 +153,15 @@ export function Parallax({
     target: ref,
     offset: ["start end", "end start"],
   });
+  const inView = useInView(ref, { margin: "12%" });
   const y = useTransform(scrollYProgress, [0, 1], [distance, -distance]);
+  const systemReducedMotion = useReducedMotion();
+  const { reducedMotion: appReducedMotion } = useTheme();
+  const shouldReduceMotion = systemReducedMotion || appReducedMotion;
 
   return (
     <div ref={ref} className={className}>
-      <motion.div style={{ y }}>{children}</motion.div>
+      <motion.div style={{ y: shouldReduceMotion || !inView ? 0 : y }}>{children}</motion.div>
     </div>
   );
 }

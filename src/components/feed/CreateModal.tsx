@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { CreateChoices } from "@/components/create/ComposerParts";
+import ContextualHelpButton from "@/components/help/ContextualHelpButton";
 
 interface Props {
   open: boolean;
@@ -45,8 +46,8 @@ export default function CreateModal({ open, onClose }: Props) {
       }}
     >
       <div className="dispatch-dialog-intro">
-        <div><p className="dispatch-eyebrow">YOUR CORNER. YOUR VOICE.</p><h2 id="hv-create-title">Start a little<br /><em>something local.</em></h2></div>
-        <button type="button" className="dispatch-icon" aria-label="Close create post" onClick={onClose}><X size={19} /></button>
+        <div><p className="dispatch-eyebrow">CHOOSE WHAT TO CREATE</p><h2 id="hv-create-title">Create a post or report</h2></div>
+        <div className="flex items-center gap-2"><ContextualHelpButton area="create" /><button type="button" className="dispatch-icon" aria-label="Close create post" onClick={onClose}><X size={19} /></button></div>
       </div>
       <CreateChoices compact onReport={handlePhotoReport} onText={handleText} />
     </dialog>

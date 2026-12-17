@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowUpRight, LoaderCircle, Mail } from "lucide-react";
 import { sendPasswordResetEmail } from "firebase/auth";
 import { auth } from "@/firebase/firebase";
 import { googleLogin, login, signup } from "@/services/auth";
+import { authDestination } from "@/services/authDestination";
 import { AuthBackdrop } from "./AuthBackdrop";
 import { AuthField } from "./AuthField";
 import type { BeeMood } from "./BeeMascot";
@@ -102,13 +103,7 @@ export default function AuthExperience({ mode }: { mode: Mode }) {
   const isSignup = mode === "signup";
   const navigate = useNavigate();
   const location = useLocation();
-  const routeFrom = (location.state as { from?: string } | null)?.from;
-  const from =
-    typeof routeFrom === "string" &&
-    routeFrom.startsWith("/") &&
-    !routeFrom.startsWith("//")
-      ? routeFrom
-      : "/";
+  const from = authDestination((location.state as { from?: unknown } | null)?.from);
   const [values, setValues] = useState<Values>(emptyValues);
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [submitted, setSubmitted] = useState(false);

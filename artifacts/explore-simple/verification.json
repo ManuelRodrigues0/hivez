@@ -1,0 +1,11 @@
+{
+  "checks": [
+    "One search bar and a three-column photo grid; hover shows counts and tapping opens the post",
+    "People, hashtag/post and Hive search retain the previous search flow",
+    "Empty results and clearing a pending search return to the photo grid without stale results",
+    "Sensitive-content preferences and report privacy changes apply live to the grid",
+    "Phone, narrow phone, tablet and landscape keep the simple three-column grid and usable search"
+  ],
+  "errors": [],
+  "note": "Simple image-first Explore. Real application and Firebase SDK with synthetic local emulator data only."
+}

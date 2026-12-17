@@ -17,18 +17,20 @@ import { useAuth } from "@/context/AuthContext";
 import { useLiveProfiles } from "@/hooks/useLiveProfile";
 import type { FeedPost } from "@/components/feed/Feed";
 import { getAccessiblePosts, listenToAccessiblePosts } from "@/services/accessiblePosts";
-import { filterVisiblePosts, searchUsers, type SearchableUser } from "@/services/privacy";
+import { filterVisiblePosts, normalizePrivacy, searchUsers, sensitiveContentPreference, type SearchableUser } from "@/services/privacy";
 import PageIntro from "@/components/layout/PageIntro";
+import "./Explore.css";
 
 const TRENDING_TOPICS = ["Lost Pets", "Road Safety", "Water Leakage", "Street Lights", "Blood Requests"];
 
 export default function SearchPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [queryText, setQueryText] = useState("");
   const [users, setUsers] = useState<SearchableUser[]>([]);
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState<"top" | "users" | "posts">("top");
   const [discoveryTab, setDiscoveryTab] = useState<"explore" | "topics">("explore");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -47,10 +49,13 @@ export default function SearchPage() {
     [users, posts]
   );
   const liveProfiles = useLiveProfiles(liveProfileIds);
+  const visibleUsers = users.filter(candidate => !liveProfiles[candidate.uid] || normalizePrivacy(liveProfiles[candidate.uid]).discoverable);
+  const visiblePosts = posts.filter(post => !(post.sensitive && sensitiveContentPreference(profile) === "hide"));
+  const searching = Boolean(queryText.trim());
 
   useEffect(() => {
-    inputRef.current?.focus();
     return () => {
+      searchRunRef.current += 1;
       if (debounceRef.current) window.clearTimeout(debounceRef.current);
       stopAudience.current?.();
     };
@@ -58,7 +63,7 @@ export default function SearchPage() {
 
   const performSearch = useCallback(
     async (q: string) => {
-      const trimmed = q.trim().toLowerCase();
+      const trimmed = q.trim().toLowerCase().replace(/^[#@]+/, "");
       const runId = ++searchRunRef.current;
       stopAudience.current?.();
       stopAudience.current=null;
@@ -70,6 +75,7 @@ export default function SearchPage() {
       }
 
       setLoading(true);
+      setError("");
       try {
         const [matchedUsers, postsSnapshot] = await Promise.all([
           searchUsers(trimmed, user?.uid, 20),
@@ -96,22 +102,31 @@ export default function SearchPage() {
         if (runId === searchRunRef.current) {
           setUsers([]);
           setPosts([]);
+          setError("Search could not load. Please try again.");
         }
       } finally {
         if (runId === searchRunRef.current) setLoading(false);
       }
     },
-    [user]
+    [user?.uid]
   );
 
   function handleQueryChange(value: string) {
+    searchRunRef.current += 1;
+    stopAudience.current?.();
+    stopAudience.current = null;
     setQueryText(value);
+    setUsers([]);
+    setPosts([]);
+    setError("");
+    setLoading(Boolean(value.trim()));
     setActiveTab("top");
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
-    debounceRef.current = window.setTimeout(() => performSearch(value), 260);
+    if (value.trim()) debounceRef.current = window.setTimeout(() => void performSearch(value), 260);
   }
 
   function clearSearch() {
+    if (debounceRef.current) window.clearTimeout(debounceRef.current);
     stopAudience.current?.();
     searchRunRef.current += 1;
     setQueryText("");
@@ -119,25 +134,28 @@ export default function SearchPage() {
     setPosts([]);
     setActiveTab("top");
     setLoading(false);
+    setError("");
     inputRef.current?.focus();
   }
 
-  const hasResults = users.length > 0 || posts.length > 0;
+  const hasResults = activeTab === "users" ? visibleUsers.length > 0 : activeTab === "posts" ? visiblePosts.length > 0 : visibleUsers.length > 0 || visiblePosts.length > 0;
 
   return (
-    <div className="app-page app-search-page hv-search-page flex flex-col">
+    <div className="app-page app-search-page hv-search-page hv-explore-refined flex flex-col">
       <PageIntro eyebrow="FOLLOW YOUR CURIOSITY" title={<>Find a little <em>common ground.</em></>} description="Discover people, shared concerns, and conversations worth joining."/>
       <div className="app-sticky-header">
         <div className="px-4 pb-3 pt-4">
-          <div className="relative">
+          <form className="relative hv-explore-search" role="search" onSubmit={event => { event.preventDefault(); if (debounceRef.current) window.clearTimeout(debounceRef.current); void performSearch(queryText); }}>
             <SearchIcon size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" />
             <input
               ref={inputRef}
-              type="text"
+              type="search"
               value={queryText}
               onChange={(event) => handleQueryChange(event.target.value)}
               placeholder="Search people, posts, and hives"
               aria-label="Search people, posts, and hives"
+              onKeyDown={event => { if (event.key === "Escape") clearSearch(); }}
+              autoComplete="off"
               className="w-full rounded-full border border-transparent bg-zinc-100 py-3 pl-12 pr-12 text-sm outline-none transition placeholder:text-zinc-400 focus:border-zinc-300 dark:bg-zinc-900 dark:text-white dark:focus:border-zinc-700"
             />
             {queryText && (
@@ -150,24 +168,25 @@ export default function SearchPage() {
                 <X size={16} className="text-zinc-500" />
               </button>
             )}
-          </div>
+          </form>
         </div>
 
-        {queryText ? (
-          <div className="flex">
+        {searching ? (
+          <div className="flex hv-explore-tabs" aria-label="Search results">
             {(["top", "users", "posts"] as const).map((tab) => (
-              <button key={tab} type="button" onClick={() => setActiveTab(tab)} className={`app-tab capitalize ${activeTab === tab ? "app-tab-active" : ""}`}>
+              <button key={tab} type="button" aria-pressed={activeTab === tab} onClick={() => setActiveTab(tab)} className={`app-tab capitalize ${activeTab === tab ? "app-tab-active" : ""}`}>
                 {tab}
               </button>
             ))}
           </div>
         ) : (
-          <div className="flex px-4 pb-3">
+          <div className="flex px-4 pb-3 hv-explore-tabs" aria-label="Explore views">
             {(["explore", "topics"] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
                 onClick={() => setDiscoveryTab(tab)}
+                aria-pressed={discoveryTab === tab}
                 className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-3 py-2 text-xs font-black uppercase tracking-wider transition ${
                   discoveryTab === tab
                     ? "border-[#3d654c] text-[#3d654c] dark:border-[#f2c14e] dark:text-[#f2c14e]"
@@ -182,12 +201,12 @@ export default function SearchPage() {
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto">
-        {!queryText ? (
+      <div className="flex-1 hv-explore-content">
+        {!searching ? (
           discoveryTab === "explore" ? (
             <ExploreGrid />
           ) : (
-            <div className="space-y-6 p-4">
+            <div className="space-y-6 p-4 hv-explore-topics">
               <section>
                 <div className="mb-4 flex items-center gap-2">
                   <Flame size={18} className="text-[#3d654c] dark:text-[#f2c14e]" />
@@ -217,6 +236,8 @@ export default function SearchPage() {
           <div className="flex items-center justify-center py-20">
             <HivezLoader size="sm" progress={62} label="Searching" />
           </div>
+        ) : error ? (
+          <div className="app-empty-state" role="alert"><p>{error}</p><button type="button" className="app-secondary-button mt-3" onClick={() => void performSearch(queryText)}>Try again</button></div>
         ) : !hasResults ? (
           <div className="app-empty-state">
             <SearchIcon size={40} className="mb-4 text-zinc-300 dark:text-zinc-600" />
@@ -225,11 +246,11 @@ export default function SearchPage() {
           </div>
         ) : (
           <div>
-            {(activeTab === "top" || activeTab === "users") && users.length > 0 && (
+            {(activeTab === "top" || activeTab === "users") && visibleUsers.length > 0 && (
               <section>
                 {activeTab === "top" && <h3 className="app-section-label px-4 py-3">People</h3>}
                 <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                  {users.map((candidate) => {
+                  {visibleUsers.map((candidate) => {
                     const live = liveProfiles[candidate.uid];
                     const name = live?.displayName || candidate.displayName || candidate.username;
                     const username = live?.username || candidate.username;
@@ -263,11 +284,11 @@ export default function SearchPage() {
               </section>
             )}
 
-            {(activeTab === "top" || activeTab === "posts") && posts.length > 0 && (
-              <section className={activeTab === "top" && users.length > 0 ? "border-t border-zinc-200 dark:border-zinc-800" : ""}>
+            {(activeTab === "top" || activeTab === "posts") && visiblePosts.length > 0 && (
+              <section className={activeTab === "top" && visibleUsers.length > 0 ? "border-t border-zinc-200 dark:border-zinc-800" : ""}>
                 {activeTab === "top" && <h3 className="app-section-label px-4 py-3">Posts</h3>}
                 <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                  {posts.map((post) => {
+                  {visiblePosts.map((post) => {
                     const live = post.uid ? liveProfiles[post.uid] : undefined;
                     const authorName = live?.displayName || post.displayName || post.username;
                     const authorPhoto = live?.photoURL || post.photoURL;
@@ -284,7 +305,7 @@ export default function SearchPage() {
                           aria-label={`Open post by ${authorName}: ${post.caption?.slice(0, 100) || "Community update"}`}
                           onClick={() => navigate(`/post/${post.id}`)} />
                         {mediaUrl ? (
-                          <div className="h-16 w-16 flex-shrink-0 overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-900">
+                          <div className={`h-16 w-16 flex-shrink-0 overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-900 ${post.sensitive && sensitiveContentPreference(profile) === "blur" ? "hv-explore-blurred" : ""}`}>
                             {isVideo ? (
                               <video src={mediaUrl} className="h-full w-full object-cover" muted playsInline preload="metadata" disablePictureInPicture />
                             ) : (

@@ -1,0 +1,130 @@
+:root {
+  --hv-motion-instant: 100ms;
+  --hv-motion-quick: 150ms;
+  --hv-motion-standard: 220ms;
+  --hv-motion-page: 240ms;
+  --hv-motion-surface: 300ms;
+  --hv-motion-theme: 520ms;
+  --hv-motion-illustration: 900ms;
+  --hv-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --hv-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --hv-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --hv-motion-nudge: 2px;
+  --hv-motion-reveal: 8px;
+}
+
+.hv-motion-press {
+  transition-property: transform, background-color, border-color, color, box-shadow;
+  transition-duration: var(--hv-motion-quick);
+  transition-timing-function: var(--hv-ease-standard);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hv-motion-press:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: scale(0.985);
+}
+
+.hv-motion-card {
+  transition:
+    transform var(--hv-motion-quick) var(--hv-ease-standard),
+    box-shadow var(--hv-motion-standard) var(--hv-ease-standard),
+    border-color var(--hv-motion-standard) var(--hv-ease-standard),
+    background-color var(--hv-motion-standard) var(--hv-ease-standard);
+}
+
+.hv-motion-state {
+  transition:
+    color var(--hv-motion-quick) var(--hv-ease-standard),
+    background-color var(--hv-motion-quick) var(--hv-ease-standard),
+    border-color var(--hv-motion-quick) var(--hv-ease-standard),
+    opacity var(--hv-motion-quick) var(--hv-ease-standard);
+}
+
+.hv-motion-menu {
+  transform-origin: top right;
+  animation: hv-motion-popover-in var(--hv-motion-standard) var(--hv-ease-enter) both;
+}
+
+@keyframes hv-motion-popover-in {
+  from { opacity: 0; transform: translateY(var(--hv-motion-nudge)) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes hv-motion-step-in {
+  from { opacity: 0.65; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.hv-app .app-popover-menu:not([data-motion-managed]) { animation: hv-motion-popover-in var(--hv-motion-standard) var(--hv-ease-enter) both; }
+.hv-app .app-updates-drawer:not([hidden]) { animation: hv-motion-popover-in var(--hv-motion-standard) var(--hv-ease-enter) both; }
+.hv-civic-dialog .hv-civic-step { animation: hv-motion-step-in var(--hv-motion-quick) var(--hv-ease-enter) both; }
+
+.hv-motion-dialog {
+  opacity: 0;
+  transform: translateY(4px) scale(0.99);
+  transition:
+    opacity var(--hv-motion-standard) var(--hv-ease-enter),
+    transform var(--hv-motion-standard) var(--hv-ease-enter),
+    display var(--hv-motion-standard) allow-discrete,
+    overlay var(--hv-motion-standard) allow-discrete;
+}
+.hv-motion-dialog[open] { opacity: 1; transform: translateY(0) scale(1); }
+.hv-motion-dialog::backdrop {
+  opacity: 0;
+  transition: opacity var(--hv-motion-standard) var(--hv-ease-enter);
+}
+.hv-motion-dialog[open]::backdrop { opacity: 1; }
+.hv-motion-dialog.hv-motion-drawer { transform: translateX(-8px); }
+.hv-motion-dialog.hv-motion-drawer[open] { transform: translateX(0); }
+
+@starting-style {
+  .hv-motion-dialog[open] { opacity: 0; transform: translateY(4px) scale(0.99); }
+  .hv-motion-dialog.hv-motion-drawer[open] { transform: translateX(-8px); }
+  .hv-motion-dialog[open]::backdrop { opacity: 0; }
+}
+
+@media (max-width: 760px) {
+  .hv-motion-dialog.hv-motion-sheet { transform: translateY(var(--hv-motion-reveal)); }
+  .hv-motion-dialog.hv-motion-sheet[open] { transform: translateY(0); }
+  @starting-style {
+    .hv-motion-dialog.hv-motion-sheet[open] { transform: translateY(var(--hv-motion-reveal)); }
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hv-motion-card:hover { transform: translateY(-2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hv-motion-press,
+  .hv-motion-card,
+  .hv-motion-state {
+    transition-duration: 1ms !important;
+  }
+
+  .hv-motion-press:active:not(:disabled):not([aria-disabled="true"]),
+  .hv-motion-card:hover { transform: none; }
+
+  .hv-app .app-popover-menu:not([data-motion-managed]),
+  .hv-app .hv-mobile-menu[open],
+  .hv-civic-dialog .hv-civic-step {
+    animation-duration: 1ms !important;
+  }
+  .hv-motion-dialog { transition-duration: 1ms !important; }
+}
+
+.reduce-motion .hv-motion-press,
+.reduce-motion .hv-motion-card,
+.reduce-motion .hv-motion-state {
+  transition-duration: 1ms !important;
+}
+
+.reduce-motion .hv-motion-press:active:not(:disabled):not([aria-disabled="true"]),
+.reduce-motion .hv-motion-card:hover { transform: none; }
+
+.reduce-motion .hv-app .app-popover-menu:not([data-motion-managed]),
+.reduce-motion .hv-app .hv-mobile-menu[open],
+.reduce-motion .hv-civic-dialog .hv-civic-step {
+  animation-duration: 1ms !important;
+}
+.reduce-motion .hv-motion-dialog { transition-duration: 1ms !important; }

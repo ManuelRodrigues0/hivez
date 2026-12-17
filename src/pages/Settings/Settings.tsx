@@ -617,7 +617,7 @@ function Settings() {
     setLoggingOut(true);
     try {
       await logout();
-      navigate("/login", { replace: true });
+      navigate("/", { replace: true });
     } catch {
       toast.error("Could not sign out. Please try again.");
       setLoggingOut(false);
@@ -2149,7 +2149,7 @@ function DeleteAccountSettings() {
     setLoggingOut(true);
     try {
       await logout();
-      navigate("/login", { replace: true });
+      navigate("/", { replace: true });
     } catch {
       toast.error("Could not sign out. Please try again.");
       setLoggingOut(false);

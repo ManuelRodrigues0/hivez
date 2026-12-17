@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowUpRight, Camera, Check, Moon, Sun, Type } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
+import ContextualHelpButton from "@/components/help/ContextualHelpButton";
 import bee from "@/assets/auth/newbee2.png";
 import "@/styles/composer.css";
 
@@ -9,12 +10,13 @@ export function ComposerHeader({ label, onBack, children }: { label: string; onB
   const { resolvedTheme, toggleTheme } = useTheme();
   return <header className="dispatch-header">
     <div className="dispatch-header-left">
-      <button type="button" className="dispatch-icon" onClick={onBack} aria-label="Back to previous step"><ArrowLeft size={20} /></button>
+      <button type="button" className="dispatch-icon hv-motion-press" onClick={onBack} aria-label="Back to previous step"><ArrowLeft size={20} /></button>
       <Link to="/" className="dispatch-brand" aria-label="Hivez home">hivez.<img src={bee} alt="" width="80" height="70" /></Link>
     </div>
     <span className="dispatch-header-label">{label}</span>
     <div className="dispatch-header-right">
-      <button type="button" className="dispatch-icon" onClick={toggleTheme} aria-label={`Switch to ${resolvedTheme === "dark" ? "light" : "dark"} theme`}>{resolvedTheme === "dark" ? <Sun size={19} /> : <Moon size={19} />}</button>
+      <ContextualHelpButton area="create" />
+      <button type="button" className="dispatch-icon hv-motion-press" onClick={toggleTheme} aria-label={`Switch to ${resolvedTheme === "dark" ? "light" : "dark"} theme`}>{resolvedTheme === "dark" ? <Sun size={19} /> : <Moon size={19} />}</button>
       {children || <Link to="/" className="dispatch-cancel">Close<span aria-hidden="true"> ×</span></Link>}
     </div>
   </header>;
@@ -22,18 +24,18 @@ export function ComposerHeader({ label, onBack, children }: { label: string; onB
 
 export function CreateChoices({ onReport, onText, compact = false }: { onReport: () => void; onText: () => void; compact?: boolean }) {
   return <div className={`dispatch-choices ${compact ? "is-compact" : ""}`}>
-    <button type="button" className="dispatch-choice" onClick={onReport}>
-      <span className="dispatch-choice-index">01 / SEE SOMETHING</span>
+    <button type="button" className="dispatch-choice hv-motion-card hv-motion-press" onClick={onReport}>
+      <span className="dispatch-choice-index">01 / PHOTO REPORT</span>
       <Camera className="dispatch-choice-symbol" size={32} strokeWidth={1.5} aria-hidden="true" />
-      <h2>Bring it<br /><em>into view.</em></h2>
-      <p>A photo, a place, a little context.<br />Help your neighbours see what needs a hand.</p>
+      <h2>Report an issue</h2>
+      <p>Add a photo, place, and context so neighbours can understand what needs attention.</p>
       <span className="dispatch-choice-link">Create a photo report <ArrowUpRight size={22} /></span>
     </button>
-    <button type="button" className="dispatch-choice" onClick={onText}>
-      <span className="dispatch-choice-index">02 / SAY SOMETHING</span>
+    <button type="button" className="dispatch-choice hv-motion-card hv-motion-press" onClick={onText}>
+      <span className="dispatch-choice-index">02 / TEXT POST</span>
       <Type className="dispatch-choice-symbol" size={32} strokeWidth={1.5} aria-hidden="true" />
-      <h2>Put a thought<br /><em>out there.</em></h2>
-      <p>A question, an idea, some good news.<br />Every conversation starts with a few words.</p>
+      <h2>Write a post</h2>
+      <p>Share a question, an idea, or a local update with your community.</p>
       <span className="dispatch-choice-link">Write a post <ArrowUpRight size={22} /></span>
     </button>
   </div>;
@@ -52,5 +54,5 @@ export function DispatchChecklist({ items }: { items: { label: string; complete:
 }
 
 export function DispatchFooter({ children }: { children: ReactNode }) {
-  return <footer className="dispatch-footer"><span>Small acts. Big local change.</span><span>{children}</span></footer>;
+  return <footer className="dispatch-footer"><span>hivez.</span><span>{children}</span></footer>;
 }

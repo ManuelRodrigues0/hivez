@@ -1,17 +1,10 @@
 import { useId, type CSSProperties } from "react";
 import type { ThemeId } from "@/theme/themes";
 import { WEB_RINGS, WEB_SPOKES } from "@/theme/webGeometry";
+import MinecraftBlock from "./MinecraftBlock";
 
 const delay = (index: number) => ({ "--scene-i": index }) as CSSProperties;
-const blocks = [
-  [96, 108],
-  [120, 122],
-  [144, 108],
-  [120, 94],
-  [96, 80],
-  [144, 80],
-  [120, 66],
-];
+const blocks = [[120, 69], [92, 86], [148, 86], [120, 103]];
 
 /** Original animated illustrations. Geometry is shared by loaders and quiet art. */
 export default function ThemeScene({
@@ -322,33 +315,22 @@ export default function ThemeScene({
       )}
       {theme === "minecraft" && (
         <>
-          <path
-            d="m65 129 55-31 55 31-55 31Z"
-            fill="var(--edition-secondary)"
-            opacity=".12"
-          />
+          <ellipse cx="120" cy="158" rx="69" ry="12" fill="var(--edition-text)" opacity=".06" />
           {blocks.map(([x, y], i) => (
-            <g key={i} className="scene-voxel" style={delay(i)}>
-              <path
-                d={`m${x} ${y - 14} 21 12v24l-21 12-21-12v-24Z`}
-                fill={
-                  i % 3 === 0
-                    ? "var(--edition-secondary)"
-                    : "var(--edition-accent)"
-                }
-              />
-              <path
-                d={`m${x - 21} ${y - 2} 21 12 21-12m-21 12v24`}
-                stroke="var(--edition-bg)"
-                strokeWidth="2"
-              />
-              <path
-                d={`m${x - 20} ${y - 2} 20 11v22l-20-11Z`}
-                fill="var(--edition-text)"
-                opacity=".12"
-              />
+            <g key={i} className="mc-world-block" style={delay(i)}>
+              <MinecraftBlock x={x} y={y} scale={0.7} />
             </g>
           ))}
+          <g className="mc-world-sapling">
+            <path d="M117 33h6v38h-6Z" fill="#806049" />
+            <path d="M101 29h10v-9h18v9h10v17h-10v8h-18v-8h-10Z" fill="#5f8b42" />
+            <path d="M111 24h14v10h-14Zm-6 10h12v7h-12Z" fill="#95bc6b" />
+          </g>
+          <g fill="var(--edition-secondary)">
+            <path d="m180 49 7 7-7 12-7-12Z" />
+            <path d="M65 42h5v5h-5Zm120 38h4v4h-4Z" opacity=".5" />
+          </g>
+          <path d="m173 56 7 3 7-3m-7-7v10" stroke="var(--edition-surface)" strokeWidth="1.2" />
         </>
       )}
       {theme === "matcha" && (

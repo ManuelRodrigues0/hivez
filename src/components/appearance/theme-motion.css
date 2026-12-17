@@ -60,10 +60,6 @@
   animation: scene-code-fall 1.9s steps(8, end) infinite;
   animation-delay: calc(var(--scene-i) * 150ms);
 }
-.theme-scene[data-scene-mode="loader"] .scene-voxel {
-  animation: scene-block-build 2.5s steps(7, end) infinite;
-  animation-delay: calc(var(--scene-i) * 120ms);
-}
 .theme-scene[data-scene-mode="loader"] .scene-curtain {
   animation: scene-curtain-drift 4.6s ease-in-out infinite alternate;
   animation-delay: calc(var(--scene-i) * -1.3s);
@@ -117,19 +113,6 @@
 }
 .theme-scene[data-scene-mode="detail"] .scene-aurora-edge {
   animation: scene-detail-emerge 1000ms ease-out both;
-}
-.theme-effects [data-effect-theme="spider-man"] .theme-arrival-glyph {
-  opacity: 0.65;
-  width: 160px;
-  height: 140px;
-  top: 0;
-}
-.theme-effects [data-effect-theme="aurora"] .theme-arrival-glyph {
-  opacity: 0.55;
-  width: 270px;
-  height: 170px;
-  top: -10px;
-  right: 6px;
 }
 .theme-effects [data-effect-theme="aurora"] .theme-arrival-trace {
   height: 1px;
@@ -551,9 +534,7 @@ html[data-theme-accents="true"][data-hivez-theme="matrix"]
 html[data-theme-accents="true"][data-hivez-theme="minecraft"]
   .hv-app
   .dispatch-canvas:focus-within {
-  box-shadow:
-    inset 0 3px var(--edition-accent),
-    inset 0 -3px var(--edition-secondary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--edition-secondary) 30%, transparent);
 }
 html[data-theme-accents="true"][data-hivez-theme="matcha"]
   .hv-app
@@ -681,18 +662,6 @@ html[data-theme-accents="true"][data-hivez-theme="espresso"]
   to {
     opacity: 0;
     transform: translateY(15px);
-  }
-}
-@keyframes scene-block-build {
-  0%,
-  100% {
-    opacity: 0.1;
-    transform: translateY(-18px);
-  }
-  28%,
-  80% {
-    opacity: 1;
-    transform: translateY(0);
   }
 }
 @keyframes scene-curtain-drift {
@@ -840,12 +809,6 @@ html[data-theme-accents="true"][data-hivez-theme="espresso"]
   .edition-motion-preview button {
     justify-content: center;
     width: 100%;
-  }
-  .theme-effects [data-effect-theme="aurora"] .theme-arrival-glyph {
-    width: 200px;
-    height: 140px;
-    right: 0;
-    opacity: 0.35;
   }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {

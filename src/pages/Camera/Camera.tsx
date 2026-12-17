@@ -1,10 +1,32 @@
-import { Check, RotateCcw, X, ChevronDown, Zap, Grid3x3, Timer, Monitor, Layers } from "lucide-react";
+import { Check, RotateCcw, X, ChevronDown, Zap, Grid3x3, Timer, Monitor, Layers, MapPin, LoaderCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import HivezLoader from "@/components/common/HivezLoader";
+import { capturePhotoLocation } from "@/services/captureLocation";
+import type { LocationSnapshot } from "@/services/location";
+import { useAuth } from "@/context/AuthContext";
+import { normalizePrivacy } from "@/services/privacy";
 
 export default function Camera() {
   const navigate = useNavigate();
+  const { state: routeState } = useLocation();
+  const { profile } = useAuth();
+  const [includeLocation, setIncludeLocation] = useState(() => routeState?.includeLocation === true || normalizePrivacy(profile).locationSharing);
+  const [gpsStatus, setGpsStatus] = useState<"idle" | "detecting" | "saved" | "unavailable">("idle");
+  const [finishing, setFinishing] = useState(false);
+  const captureLocationsRef = useRef(new Map<File, Promise<LocationSnapshot | null>>());
+  const mountedRef = useRef(true);
+  const finishLockRef = useRef(false);
+  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
+
+  function readCaptureLocation() {
+    if (!includeLocation) return Promise.resolve(null);
+    setGpsStatus("detecting");
+    return capturePhotoLocation().then(point => {
+      if (mountedRef.current) setGpsStatus(point ? "saved" : "unavailable");
+      return point;
+    });
+  }
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -135,6 +157,7 @@ export default function Camera() {
     if (!streamRef.current || recording) return;
 
     chunksRef.current = [];
+    const captureLocation = readCaptureLocation();
     const recorder = new MediaRecorder(streamRef.current);
     mediaRecorderRef.current = recorder;
 
@@ -147,6 +170,7 @@ export default function Camera() {
     recorder.onstop = () => {
       const blob = new Blob(chunksRef.current, { type: "video/webm" });
       const file = new File([blob], `hivez-${Date.now()}.webm`, { type: "video/webm" });
+      captureLocationsRef.current.set(file, captureLocation);
       setCaptures((current) => [...current, file]);
     };
 
@@ -169,6 +193,7 @@ export default function Camera() {
   function capturePhoto() {
     if (!videoRef.current || !canvasRef.current || capturingRef.current) return;
     capturingRef.current = true;
+    const captureLocation = readCaptureLocation();
 
     const video = videoRef.current;
     const canvas = canvasRef.current;
@@ -193,6 +218,7 @@ export default function Camera() {
           return;
         }
         const file = new File([blob], `hivez-${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`, { type: "image/jpeg" });
+        captureLocationsRef.current.set(file, captureLocation);
         setCaptures((current) => [...current, file]);
         capturingRef.current = false;
       },
@@ -285,14 +311,19 @@ export default function Camera() {
   }
 
   function removeCapture(index: number) {
+    if (captures[index]) captureLocationsRef.current.delete(captures[index]);
     setCaptures((current) => current.filter((_, itemIndex) => itemIndex !== index));
   }
 
-  function finishPost() {
-    if (!captures.length) return;
+  async function finishPost() {
+    if (!captures.length || finishLockRef.current) return;
+    finishLockRef.current = true;
+    setFinishing(true);
+    const capturedLocation = includeLocation ? await captureLocationsRef.current.get(captures[0]) || null : null;
+    if (!mountedRef.current) return;
     toggleTorch(false);
     streamRef.current?.getTracks().forEach((track) => track.stop());
-    navigate("/create", { state: { media: captures } });
+    navigate("/create", { state: { media: captures, captureSource: "camera", capturedLocation, reportMode: Boolean(routeState?.reportMode), returnToMap: Boolean(routeState?.returnToMap) } });
   }
 
   function cancel() {
@@ -356,6 +387,10 @@ export default function Camera() {
       )}
 
       {/* Top Bar */}
+      <button type="button" className="absolute left-4 top-28 z-30 flex items-center gap-2 rounded-full bg-black/55 px-3 py-2 text-xs text-white backdrop-blur-md" aria-pressed={includeLocation} disabled={recording || multiSnapActive || finishing} onClick={() => { setIncludeLocation(value => !value); setGpsStatus("idle"); }}>
+        {gpsStatus === "detecting" ? <LoaderCircle size={14} className="animate-spin" /> : <MapPin size={14} />}
+        {includeLocation ? gpsStatus === "saved" ? "Photo location saved" : gpsStatus === "detecting" ? "Saving photo location…" : gpsStatus === "unavailable" ? "Location unavailable · retake to retry" : "Include photo location" : "Add location to the next photo"}
+      </button>
       <div className="absolute left-0 right-0 top-0 z-30 pointer-events-none">
         <div className="relative flex items-center justify-between px-4 pt-12 pointer-events-auto">
           <button 
@@ -530,10 +565,10 @@ export default function Camera() {
         <button
           onClick={finishPost}
           aria-label="Use captured media"
-          disabled={recording}
+          disabled={recording || finishing}
           className="absolute bottom-12 right-6 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-white text-black shadow-2xl transition hover:scale-105 active:scale-95 disabled:opacity-40"
         >
-          <Check size={24} />
+          {finishing ? <LoaderCircle size={24} className="animate-spin" /> : <Check size={24} />}
         </button>
       )}
     </main>

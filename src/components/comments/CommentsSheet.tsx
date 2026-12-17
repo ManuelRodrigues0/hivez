@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/set-state-in-effect */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { doc, getDoc } from "firebase/firestore";
@@ -46,6 +46,7 @@ export default function CommentsSheet({ post, open, onClose }: Props) {
   >([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const headingId = useId();
 
   useEffect(() => {
     if (!open) return;
@@ -82,10 +83,33 @@ export default function CommentsSheet({ post, open, onClose }: Props) {
     if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const frame = requestAnimationFrame(() => textareaRef.current?.focus());
     return () => {
-      cancelAnimationFrame(frame);
       document.body.style.overflow = previous;
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const dialog = dialogRef.current;
+    const viewport = window.visualViewport;
+    if (!dialog) return;
+    const updateViewport = () => {
+      const height = viewport?.height || window.innerHeight;
+      const offsetTop = viewport?.offsetTop || 0;
+      const keyboardInset = Math.max(0, window.innerHeight - height - offsetTop);
+      dialog.style.setProperty("--reply-viewport-height", `${height}px`);
+      dialog.style.setProperty("--reply-keyboard-inset", `${keyboardInset}px`);
+    };
+    updateViewport();
+    viewport?.addEventListener("resize", updateViewport);
+    viewport?.addEventListener("scroll", updateViewport);
+    window.addEventListener("resize", updateViewport);
+    return () => {
+      viewport?.removeEventListener("resize", updateViewport);
+      viewport?.removeEventListener("scroll", updateViewport);
+      window.removeEventListener("resize", updateViewport);
+      dialog.style.removeProperty("--reply-viewport-height");
+      dialog.style.removeProperty("--reply-keyboard-inset");
     };
   }, [open]);
 
@@ -180,18 +204,19 @@ export default function CommentsSheet({ post, open, onClose }: Props) {
   return (
     <dialog
       ref={dialogRef}
-      className="hv-replies"
-      aria-label="Replies"
+      className="hv-replies hv-motion-dialog hv-motion-sheet"
+      data-reply-count={comments.length}
+      aria-labelledby={headingId}
       onClose={onClose}
       onClick={(event) => {
         if (event.target === dialogRef.current) onClose();
       }}
     >
-      <CommentHeader count={comments.length} onClose={onClose} />
+      <CommentHeader count={comments.length} onClose={onClose} titleId={headingId} />
       <div className="hv-reply-original">
         <OriginalPost post={post} />
       </div>
-      <div className="hv-reply-list">
+      <div className="hv-reply-list" aria-live={loading ? "polite" : undefined}>
         {loadError ? <div role="alert" className="p-5 text-sm"><p>{loadError}</p><button type="button" onClick={() => setReload(value => value + 1)} className="mt-3 font-semibold text-primary">Retry</button></div> :
         <CommentList
           comments={comments}
@@ -215,7 +240,7 @@ export default function CommentsSheet({ post, open, onClose }: Props) {
           <button
             type="button"
             onClick={() => navigate("/login", { state: { from: location.pathname } })}
-            className="shrink-0 rounded-full bg-[#3d654c] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#32533e] dark:bg-[#f2c14e] dark:text-[#121212] dark:hover:bg-[#dfb041]"
+            className="hv-motion-press shrink-0 rounded-full bg-[#3d654c] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#32533e] dark:bg-[#f2c14e] dark:text-[#121212] dark:hover:bg-[#dfb041]"
           >
             Sign in
           </button>

@@ -1,0 +1,12 @@
+{
+  "checks": [
+    "Discovery renders real photo/text cards, visible actions, Hive suggestions and people without opening the keyboard",
+    "Keyboard shortcut, alias search, category chips and newest sorting work",
+    "People open the right profile; standard and custom Hives open valid destinations",
+    "Nearby uses saved coordinates and excludes distant or unpinned posts",
+    "Like and save actions persist through real local Firestore transactions and reload",
+    "Empty results and clearing a pending search return cleanly to discovery without stale results"
+  ],
+  "errors": [],
+  "note": "Actual application and Firebase SDK with synthetic local emulator fixtures. No real user profiles, posts, likes or saves were changed."
+}
