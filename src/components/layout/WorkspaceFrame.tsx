@@ -4,6 +4,9 @@ import "@/styles/workspace.css";
 import "@/styles/appearance.css";
 import { getAppearanceTheme, themePreviewStyle } from "@/theme/themes";
 import ThemeExperience from "@/components/appearance/ThemeExperience";
+import ContextualHelp from "@/components/common/ContextualHelp";
+import { helpTopicForPath } from "@/content/contextualHelp";
+import { useLocation } from "react-router-dom";
 
 /** Scopes the signed-in visual system away from public and onboarding pages. */
 export default function WorkspaceFrame({
@@ -16,6 +19,7 @@ export default function WorkspaceFrame({
   dark?: boolean;
 }) {
   const { resolvedTheme, appearanceTheme } = useTheme();
+  const location = useLocation();
   return (
     <div
       className={`hv-app app-shell hv-standalone ${className}`}
@@ -25,6 +29,9 @@ export default function WorkspaceFrame({
       )}
     >
       {children}
+      {(location.pathname.startsWith("/post/") || location.pathname === "/admin" || location.pathname.startsWith("/admin/")) && (
+        <ContextualHelp topic={helpTopicForPath(location.pathname)} className="hv-standalone-help-trigger" />
+      )}
       <ThemeExperience modeOverride={dark ? "dark" : undefined} />
     </div>
   );

@@ -1672,11 +1672,10 @@ function TextSizeControl() {
 function ReadingPreview() {
   return (
     <div className="settings-reading-preview" aria-label="Text size preview">
-      <span>A little preview</span>
-      <h3>Good things grow together.</h3>
+      <span>TEXT SIZE PREVIEW</span>
+      <h3>Review your settings.</h3>
       <p>
-        A shared idea. A helping hand. A small act that makes your community a
-        little brighter.
+        Manage your account, privacy, notifications, and appearance in one place.
       </p>
     </div>
   );

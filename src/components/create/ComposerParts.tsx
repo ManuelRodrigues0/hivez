@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowUpRight, Camera, Check, Moon, Sun, Type } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
+import ContextualHelp from "@/components/common/ContextualHelp";
 import bee from "@/assets/auth/newbee2.png";
 import "@/styles/composer.css";
 
@@ -15,6 +16,7 @@ export function ComposerHeader({ label, onBack, children }: { label: string; onB
     <span className="dispatch-header-label">{label}</span>
     <div className="dispatch-header-right">
       <button type="button" className="dispatch-icon" onClick={toggleTheme} aria-label={`Switch to ${resolvedTheme === "dark" ? "light" : "dark"} theme`}>{resolvedTheme === "dark" ? <Sun size={19} /> : <Moon size={19} />}</button>
+      <ContextualHelp topic="report" />
       {children || <Link to="/" className="dispatch-cancel">Close<span aria-hidden="true"> ×</span></Link>}
     </div>
   </header>;
@@ -25,15 +27,15 @@ export function CreateChoices({ onReport, onText, compact = false }: { onReport:
     <button type="button" className="dispatch-choice" onClick={onReport}>
       <span className="dispatch-choice-index">01 / SEE SOMETHING</span>
       <Camera className="dispatch-choice-symbol" size={32} strokeWidth={1.5} aria-hidden="true" />
-      <h2>Bring it<br /><em>into view.</em></h2>
-      <p>A photo, a place, a little context.<br />Help your neighbours see what needs a hand.</p>
+      <h2>Create a photo report</h2>
+      <p>Add a category, location, and photo so neighbours can understand the issue.</p>
       <span className="dispatch-choice-link">Create a photo report <ArrowUpRight size={22} /></span>
     </button>
     <button type="button" className="dispatch-choice" onClick={onText}>
       <span className="dispatch-choice-index">02 / SAY SOMETHING</span>
       <Type className="dispatch-choice-symbol" size={32} strokeWidth={1.5} aria-hidden="true" />
-      <h2>Put a thought<br /><em>out there.</em></h2>
-      <p>A question, an idea, some good news.<br />Every conversation starts with a few words.</p>
+      <h2>Write a community update</h2>
+      <p>Share a question, useful update, or local detail with your community.</p>
       <span className="dispatch-choice-link">Write a post <ArrowUpRight size={22} /></span>
     </button>
   </div>;
@@ -52,5 +54,5 @@ export function DispatchChecklist({ items }: { items: { label: string; complete:
 }
 
 export function DispatchFooter({ children }: { children: ReactNode }) {
-  return <footer className="dispatch-footer"><span>Small acts. Big local change.</span><span>{children}</span></footer>;
+  return <footer className="dispatch-footer"><span>Review details before you share.</span><span>{children}</span></footer>;
 }

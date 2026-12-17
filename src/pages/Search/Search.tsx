@@ -126,7 +126,7 @@ export default function SearchPage() {
 
   return (
     <div className="app-page app-search-page hv-search-page flex flex-col">
-      <PageIntro eyebrow="FOLLOW YOUR CURIOSITY" title={<>Find a little <em>common ground.</em></>} description="Discover people, shared concerns, and conversations worth joining."/>
+      <PageIntro eyebrow="EXPLORE" title="Find people and issues" description="Search neighbours, Hives, and local reports." />
       <div className="app-sticky-header">
         <div className="px-4 pb-3 pt-4">
           <div className="relative">

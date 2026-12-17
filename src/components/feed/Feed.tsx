@@ -217,7 +217,7 @@ export default function Feed({ category, hashtag, onCommentClick }: FeedProps) {
           {hashtag
             ? `No posts with #${hashtag} yet.`
             : category
-              ? "No posts in this hive yet. Share a concern, an idea, or a little good news."
+              ? "No posts in this Hive yet. Share a local concern, idea, or update."
               : "No posts yet. Your neighbours’ reports and updates will appear here."}
         </p>
       </div>

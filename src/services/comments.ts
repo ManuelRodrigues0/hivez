@@ -2,13 +2,17 @@ import {
   addDoc,
   collection,
   doc,
+  getDocs,
   getDoc,
   increment,
+  limit,
   onSnapshot,
   orderBy,
+  QueryDocumentSnapshot,
   query,
   runTransaction,
   serverTimestamp,
+  startAfter,
   writeBatch,
 } from "firebase/firestore";
 
@@ -40,6 +44,14 @@ export interface CommentDoc {
   mentions?: MentionRef[];
   likes?: number;
   createdAt?: TimestampLike | null;
+}
+
+export type CommentPageCursor = QueryDocumentSnapshot;
+
+export interface CommentPage {
+  comments: CommentDoc[];
+  cursor: CommentPageCursor | null;
+  hasMore: boolean;
 }
 
 export function extractMentionHandles(text: string) {
@@ -89,6 +101,48 @@ export function listenToPostComments(postId: string, onNext: (comments: CommentD
     },
     onError
   );
+}
+
+function pageFromSnapshot(snapshot: { docs: CommentPageCursor[] }, pageSize: number): CommentPage {
+  const descending = snapshot.docs;
+  return {
+    comments: descending.slice().reverse().map(commentDoc => ({
+      id: commentDoc.id,
+      ...(commentDoc.data() as Omit<CommentDoc, "id">),
+    })),
+    cursor: descending.length === pageSize ? descending[descending.length - 1] : null,
+    hasMore: descending.length === pageSize,
+  };
+}
+
+/** Realtime window for the newest comments; older pages are loaded on demand. */
+export function listenToLatestPostComments(
+  postId: string,
+  onNext: (page: CommentPage) => void,
+  onError?: (error: Error) => void,
+  pageSize = 40,
+) {
+  const q = query(
+    collection(db, "posts", postId, "comments"),
+    orderBy("createdAt", "desc"),
+    limit(pageSize),
+  );
+  return onSnapshot(q, snapshot => onNext(pageFromSnapshot(snapshot, pageSize)), onError);
+}
+
+/** Fetches the next older page after the oldest document currently loaded. */
+export async function loadOlderPostComments(
+  postId: string,
+  cursor: CommentPageCursor,
+  pageSize = 40,
+): Promise<CommentPage> {
+  const q = query(
+    collection(db, "posts", postId, "comments"),
+    orderBy("createdAt", "desc"),
+    startAfter(cursor),
+    limit(pageSize),
+  );
+  return pageFromSnapshot(await getDocs(q), pageSize);
 }
 
 export async function addPostComment(input: {

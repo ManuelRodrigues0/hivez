@@ -62,6 +62,8 @@ import {
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import HivezLoader from "@/components/common/HivezLoader.tsx";
+import CivicComplaintAction from "@/components/civic/CivicComplaintAction.tsx";
+import CivicComplaintActivityPanel from "@/components/civic/CivicComplaintActivityPanel.tsx";
 import EvidenceGallery from "@/components/volunteering/EvidenceGallery.tsx";
 import MediaViewer, { detectMediaType } from "@/components/volunteering/MediaViewer.tsx";
 import { useAuth } from "@/context/AuthContext.tsx";
@@ -262,9 +264,13 @@ function Volunteering() {
   const communitiesById = useMemo(() => new Map(communities.map((c) => [c.id, c])), [communities]);
   const groupsById = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
 
-  const userCoord = userLocation?.location
-    ? { latitude: userLocation.location.latitude, longitude: userLocation.location.longitude }
-    : null;
+  const userLocationSnapshot = userLocation?.location;
+  const userCoord = useMemo(
+    () => userLocationSnapshot
+      ? { latitude: userLocationSnapshot.latitude, longitude: userLocationSnapshot.longitude }
+      : null,
+    [userLocationSnapshot],
+  );
 
   /** Real distance in km when both a user location and a community snapshot exist. */
   function communityKm(communityId: string): number | null {
@@ -1121,8 +1127,8 @@ function CommunityDetails() {
     try {
       await leaveIssueCommunity(community, member);
       toast.success("Left community");
-    } catch (error: any) {
-      toast.error(error?.message || "Could not leave community");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not leave community");
     } finally {
       setBusy(false);
     }
@@ -1584,9 +1590,12 @@ function IssueCommunityPage() {
             {community.location && <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-3.5 py-1 text-xs font-bold text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300"><MapPin size={13} className="text-primary" />{community.location}</span>}
             <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-3.5 py-1 text-xs font-bold text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300"><Users size={13} className="text-primary" />{community.memberCount} members</span>
           </div>
-          <Link to={`/issue-community/${community.id}/details`} className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-primary hover:opacity-80 transition-opacity">
-            Community info <ArrowRight size={14} />
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <CivicComplaintAction issue={community} userId={user?.uid} groupName={community.title} isMember={isMember} />
+            <Link to={`/issue-community/${community.id}/details`} className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-primary hover:opacity-80 transition-opacity">
+              Community info <ArrowRight size={14} />
+            </Link>
+          </div>
         </div>
 
         <div className="flex items-start gap-4 sm:gap-6">
@@ -1619,6 +1628,8 @@ function IssueCommunityPage() {
           title={community.title}
         />
       )}
+
+      <CivicComplaintActivityPanel issueCommunityId={community.id} enabled={isMember} />
 
       <nav className="sticky top-0 z-20 flex gap-2 overflow-x-auto rounded-2xl border border-zinc-200/80 bg-white/80 p-2 shadow-sm backdrop-blur-xl dark:border-neutral-800/80 dark:bg-zinc-900/80 scrollbar-none">
         {issueCommunityTabs.map((tab) => (
@@ -2760,6 +2771,7 @@ function VolunteerGroupPage() {
 
         {activeTab === "Issues" && (
           <section className="space-y-4">
+            <CivicComplaintActivityPanel volunteerGroupId={group.id} enabled={isMember} />
             {isManager && (
               <div className="flex flex-wrap items-center gap-3 rounded-[32px] border border-zinc-200/80 bg-white p-6 shadow-sm dark:border-neutral-800/80 dark:bg-zinc-950">
                 <select
@@ -2785,13 +2797,14 @@ function VolunteerGroupPage() {
                     <p className="mt-2 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400 font-medium">{issue.description}</p>
                     <p className="mt-4 text-xs font-extrabold text-zinc-400 uppercase tracking-wider">{groupStatusText(issue.status)} · {issue.memberCount} members</p>
                   </Link>
-                  {isManager && (
-                    <div className="mt-6 pt-4 border-t border-zinc-100 dark:border-neutral-900 flex justify-end">
+                  <div className="mt-6 pt-4 border-t border-zinc-100 dark:border-neutral-900 flex flex-wrap items-center justify-between gap-2">
+                    <CivicComplaintAction issue={issue} userId={user?.uid} groupName={group.name} volunteerGroupId={group.id} isMember={isMember} />
+                    {isManager && (
                       <button onClick={() => handleUnlinkIssue(issue.id)} className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 px-4 py-2 text-xs font-black uppercase tracking-wider text-rose-500 hover:bg-rose-500/10 transition-colors">
                         <Trash2 size={14} /> Unlink issue
                       </button>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

@@ -43,6 +43,7 @@ import { canMessageUser } from "@/services/privacy";
 import { sendTextViaDm } from "@/services/dmSharing";
 import { listenToAccessiblePost } from "@/services/postAccess";
 import { toast } from "sonner";
+import "./Chats.css";
 import type { TimestampLike } from "@/types/timestamp";
 
 interface ChatUser {
@@ -121,6 +122,7 @@ export default function Chats() {
   const [localChats, setLocalChats] = useState<ChatDoc[]>([]);
   const [selectedChatId, setSelectedChatId] = useState<string | null>(null);
   const [mobileThreadOpen, setMobileThreadOpen] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [messages, setMessages] = useState<MessageDoc[]>([]);
   const [localMessages, setLocalMessages] = useState<Record<string, MessageDoc[]>>({});
   const [draftChat, setDraftChat] = useState<ChatDoc | null>(null);
@@ -135,6 +137,7 @@ export default function Chats() {
   const [ultraBeeError, setUltraBeeError] = useState<string | null>(null);
   const [ultraBeeRetryText, setUltraBeeRetryText] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const chatPageRef = useRef<HTMLDivElement>(null);
   const sendLock = useRef(false);
   const seededUltraChatsRef = useRef<Set<string>>(new Set());
 
@@ -644,19 +647,38 @@ export default function Chats() {
     }
   }
 
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const update = () => {
+      const height = viewport?.height || window.innerHeight;
+      document.documentElement.style.setProperty("--chat-visual-height", `${height}px`);
+      const open = window.innerWidth < 1024 && height < window.innerHeight - 120;
+      setKeyboardOpen(open);
+      document.documentElement.classList.toggle("hv-keyboard-open", open);
+    };
+    update();
+    viewport?.addEventListener("resize", update);
+    viewport?.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    return () => {
+      viewport?.removeEventListener("resize", update);
+      viewport?.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      document.documentElement.classList.remove("hv-keyboard-open");
+      document.documentElement.style.removeProperty("--chat-visual-height");
+    };
+  }, []);
+
   const showThreadOnMobile = Boolean(selectedChatId && mobileThreadOpen);
 
   return (
-    <div className="hv-messages app-chats-page w-full min-h-[calc(100vh-64px)] bg-[#f7f7f2] font-sans text-[#1c1d1a] selection:bg-[#3d654c]/20 selection:text-[#2d4d38] dark:bg-[#0a0a0a] dark:text-neutral-100 overflow-hidden">
-      <div className="flex h-full w-full">
+    <div ref={chatPageRef} data-keyboard-open={keyboardOpen} className="hv-messages app-chats-page w-full min-h-0 bg-[#f7f7f2] font-sans text-[#1c1d1a] selection:bg-[#3d654c]/20 selection:text-[#2d4d38] dark:bg-[#0a0a0a] dark:text-neutral-100 overflow-hidden">
+      <div className="msg-shell flex h-full min-h-0 w-full">
         {/* Sidebar Chat List */}
-        <aside className={`${showThreadOnMobile ? "hidden md:flex" : "flex"} relative w-full flex-col md:w-80 lg:w-[340px] border-r border-[#1c1d1a]/10 bg-white dark:border-neutral-800 dark:bg-[#121212]`}>
+        <aside className={`msg-inbox ${showThreadOnMobile ? "hidden md:flex" : "flex"} relative min-h-0 w-full flex-col md:w-80 lg:w-[340px] border-r border-[#1c1d1a]/10 bg-white dark:border-neutral-800 dark:bg-[#121212]`}>
           <div className="flex items-center justify-between px-4 pb-3 pt-4">
             <div>
               <h1 className="text-lg font-black tracking-tight text-[#1c1d1a] dark:text-white">Messages</h1>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#3d654c] dark:text-[#f2c14e]">
-                A little closer to your people.
-              </p>
             </div>
             <button
               onClick={() => setSearchOpen(true)}
@@ -677,7 +699,7 @@ export default function Chats() {
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-2 pb-24 md:pb-3 space-y-1">
+          <div className="msg-conversation-list min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-24 md:pb-3 space-y-1">
             {displayChats.length === 0 ? (
               <div className="mx-2 mt-8 rounded-2xl border border-[#1c1d1a]/10 bg-[#f7f7f2] px-5 py-8 text-center dark:border-neutral-800 dark:bg-[#181818]">
                 <MessageCircle size={32} className="mx-auto mb-2 text-[#3d654c] dark:text-[#f2c14e]" />
@@ -739,7 +761,7 @@ export default function Chats() {
 
           <button
             onClick={() => setSearchOpen(true)}
-            className="absolute bottom-16 right-5 flex h-12 w-12 items-center justify-center rounded-full bg-[#3d654c] text-white shadow-lg transition active:scale-95 dark:bg-[#f2c14e] dark:text-[#121212] md:hidden z-10"
+            className="absolute bottom-5 right-5 flex h-12 w-12 items-center justify-center rounded-full bg-[#3d654c] text-white shadow-lg transition active:scale-95 dark:bg-[#f2c14e] dark:text-[#121212] md:hidden z-10"
             aria-label="New conversation"
           >
             <UserPlus size={20} />
@@ -747,7 +769,7 @@ export default function Chats() {
         </aside>
 
         {/* Message Thread Viewport */}
-        <section className={`${showThreadOnMobile ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col relative bg-[#f7f7f2] dark:bg-[#0a0a0a]`}>
+        <section className={`msg-thread ${showThreadOnMobile ? "flex" : "hidden md:flex"} min-h-0 min-w-0 flex-1 flex-col relative bg-[#f7f7f2] dark:bg-[#0a0a0a]`}>
           {selectedChat && otherUser ? (
             <>
               {/* Thread Header */}
@@ -776,7 +798,7 @@ export default function Chats() {
               </div>
 
               {/* Message List */}
-              <div className="flex-1 min-h-0 space-y-2 overflow-y-auto px-4 py-4 bg-[#f7f7f2] dark:bg-[#0a0a0a] pb-6">
+              <div className="msg-history flex-1 min-h-0 space-y-2 overflow-y-auto overscroll-contain px-4 py-4 bg-[#f7f7f2] dark:bg-[#0a0a0a] pb-6">
                 {[
                   ...new Map(
                     [...localMessages[selectedChat.id] || [], ...pendingMessages[selectedChat.id] || [], ...messages]
@@ -854,7 +876,7 @@ export default function Chats() {
               </div>
 
               {/* The composer is a flex child so it cannot cover the final message. */}
-              <div className="relative z-10 shrink-0 border-t border-[#1c1d1a]/10 bg-white p-3 dark:border-neutral-800 dark:bg-[#121212]">
+              <div className="msg-composer relative z-10 shrink-0 border-t border-[#1c1d1a]/10 bg-white p-3 dark:border-neutral-800 dark:bg-[#121212]">
                 {isUltraBeeChat && ultraBeeError && (
                   <div className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-[#1c1d1a]/10 bg-[#f7f7f2] px-3 py-2 dark:border-neutral-800 dark:bg-[#181818]">
                     <p className="text-[11px] font-bold text-[#1c1d1a]/70 dark:text-neutral-300">{ultraBeeError}</p>

@@ -32,6 +32,8 @@ import "@/styles/appearance.css";
 import ThemeArtwork from "@/components/appearance/ThemeArtwork";
 import { getAppearanceTheme } from "@/theme/themes";
 import ThemeExperience from "@/components/appearance/ThemeExperience";
+import ContextualHelp from "@/components/common/ContextualHelp";
+import { helpTopicForPath } from "@/content/contextualHelp";
 
 interface ChatPreviewDoc {
   id: string;
@@ -430,6 +432,7 @@ export default function MainLayout() {
             <Bell size={19} />
             {unreadNotifications > 0 && <Badge count={unreadNotifications} />}
           </button>
+          <ContextualHelp topic={helpTopicForPath(location.pathname)} />
           <button
             ref={desktopUpdatesTriggerRef}
             className="hv-icon"
@@ -491,6 +494,7 @@ export default function MainLayout() {
           >
             {resolvedTheme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
           </button>
+          <ContextualHelp topic={helpTopicForPath(location.pathname)} />
           <button
             ref={mobileUpdatesTriggerRef}
             className="hv-icon"

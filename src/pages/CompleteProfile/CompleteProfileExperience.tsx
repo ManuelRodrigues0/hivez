@@ -119,7 +119,7 @@ export default function CompleteProfileExperience({
             <h2>
               Your hive.{" "}
               <br />
-              With a little more <em>you.</em>
+              Complete your profile
             </h2>
             <div className="cp-profile-preview">
               <div className="cp-preview-top">

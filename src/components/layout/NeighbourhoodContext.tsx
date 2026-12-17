@@ -85,15 +85,11 @@ function PocketNotebook({ userId }: { userId: string }) {
       <section className="hv-notebook" aria-labelledby="hv-notebook-title">
         <div className="hv-notebook-kicker">
           <PencilLine size={16} strokeWidth={1.5} aria-hidden="true" />
-          <span>THE POCKET NOTEBOOK</span>
+          <span>PRIVATE DRAFT</span>
         </div>
-        <h2 id="hv-notebook-title">
-          Your next
-          <br />
-          <em>good idea.</em>
-        </h2>
+        <h2 id="hv-notebook-title">Draft a local idea</h2>
         <p className="hv-notebook-intro">
-          Catch a thought before it flies away.
+          Write a private draft. Share it when you’re ready.
         </p>
         <div
           className="hv-notebook-modes"
@@ -119,7 +115,7 @@ function PocketNotebook({ userId }: { userId: string }) {
         </p>
         <div className="hv-notebook-paper">
           <span className="hv-notebook-page-label" aria-hidden="true">
-            A LITTLE LOCAL THINKING
+            LOCAL DRAFT
           </span>
           <label className="sr-only" htmlFor="hv-local-draft">
             Your local draft
@@ -176,23 +172,18 @@ function PocketNotebook({ userId }: { userId: string }) {
         <Link to="/map">
           <MapPin size={17} aria-hidden="true" />
           <span>
-            Look around your corner<small>Open the neighbourhood map</small>
+            View local reports<small>Open the neighbourhood map</small>
           </span>
           <ArrowUpRight size={15} aria-hidden="true" />
         </Link>
         <Link to="/volunteering">
           <HandHeart size={17} aria-hidden="true" />
           <span>
-            Put a little good out there<small>Find a way to lend a hand</small>
+            Find volunteer groups<small>Browse local actions</small>
           </span>
           <ArrowUpRight size={15} aria-hidden="true" />
         </Link>
       </nav>
-      <p className="hv-notebook-signoff">
-        Not every idea changes the world.
-        <br />
-        Some just make your street a little better.
-      </p>
     </>
   );
 }

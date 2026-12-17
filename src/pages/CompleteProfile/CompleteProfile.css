@@ -66,8 +66,9 @@
   margin-bottom: 32px;
 }
 .cp-portrait h2 em {
-  font-family: Georgia, serif;
-  font-weight: 400;
+  font-family: inherit;
+  font-style: normal;
+  font-weight: 650;
 }
 .cp-profile-preview {
   border-radius: 10px;

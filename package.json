@@ -11,6 +11,8 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test:settings": "vitest run --config tests/settings.vitest.config.mjs",
+    "test:civic": "vitest run --config tests/civic.vitest.config.mjs",
+    "test:comments": "vitest run --config tests/comments.vitest.config.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

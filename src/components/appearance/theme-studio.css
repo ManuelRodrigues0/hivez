@@ -67,9 +67,10 @@
 }
 .edition-feature h2 em {
   color: var(--edition-accent);
-  font-family: Georgia, serif;
-  font-weight: 400;
-  letter-spacing: -0.055em;
+  font-family: inherit;
+  font-style: normal;
+  font-weight: 650;
+  letter-spacing: inherit;
 }
 .edition-feature-description {
   max-width: 295px;

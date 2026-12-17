@@ -219,6 +219,53 @@ service cloud.firestore {
         allow delete: if isOwner(userId);
       }
 
+      match /civicComplaints/{complaintId} {
+        // Full complaint drafts and user-entered acknowledgement references
+        // are private. Hivez does not let clients mark a handoff as submitted.
+        allow read, delete: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && request.resource.data.keys().hasOnly([
+            "issueCommunityId", "title", "categoryId", "categoryName",
+            "description", "location", "authorityName", "officialPortalUrl",
+            "sourceUrl", "referenceNumber", "status", "events", "createdAt", "updatedAt",
+            "volunteerGroupId"
+          ])
+          && request.resource.data.issueCommunityId is string
+          && (isCommunityMember(request.resource.data.issueCommunityId)
+            || (request.resource.data.keys().hasAny(["volunteerGroupId"])
+              && request.resource.data.volunteerGroupId is string
+              && isGroupMember(request.resource.data.volunteerGroupId)))
+          && request.resource.data.title is string
+          && request.resource.data.title.size() <= 160
+          && request.resource.data.categoryId is string
+          && request.resource.data.categoryName is string
+          && request.resource.data.categoryName.size() <= 80
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 3000
+          && request.resource.data.location is string
+          && request.resource.data.location.size() <= 240
+          && request.resource.data.authorityName is string
+          && request.resource.data.officialPortalUrl is string
+          && request.resource.data.sourceUrl is string
+          && request.resource.data.referenceNumber == null
+          && request.resource.data.status == "external_handoff_started"
+          && request.resource.data.events is list
+          && request.resource.data.events.size() == 1
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt is timestamp;
+        allow update: if isOwner(userId)
+          && resource.data.status == "external_handoff_started"
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            "referenceNumber", "referenceRecordedAt", "updatedAt"
+          ])
+          && request.resource.data.referenceNumber is string
+          && request.resource.data.referenceNumber.size() > 0
+          && request.resource.data.referenceNumber.size() <= 100
+          && request.resource.data.referenceRecordedAt is timestamp
+          && request.resource.data.updatedAt is timestamp;
+      }
+
       match /pushTokens/{token} {
         // Web push (FCM) registration tokens for this user's devices.
         // Owner-only: a user may register, refresh or revoke their own device
@@ -487,6 +534,51 @@ service cloud.firestore {
         || isCommunityOwner(communityId)
         || request.resource.data.diff(resource.data).affectedKeys().hasOnly(["memberCount", "activityCount", "status", "updatedAt", "archived"]);
       allow delete: if isCommunityManager(communityId);
+
+      match /civicComplaintActivity/{activityId} {
+        // Opt-in activity is visible only to members of this issue community.
+        // It contains no author id, complaint text, media, or contact details.
+        allow read: if signedIn() && isCommunityMember(communityId);
+        allow create: if signedIn()
+          && isCommunityMember(communityId)
+          && request.resource.data.keys().hasOnly([
+            "categoryName", "location", "authorityName", "officialPortalUrl",
+            "sourceUrl", "status", "createdAt", "issueCommunityId"
+          ])
+          && request.resource.data.issueCommunityId == communityId
+          && request.resource.data.categoryName is string
+          && request.resource.data.categoryName.size() <= 80
+          && request.resource.data.location is string
+          && request.resource.data.location.size() <= 240
+          && request.resource.data.authorityName is string
+          && request.resource.data.officialPortalUrl is string
+          && request.resource.data.sourceUrl is string
+          && request.resource.data.status == "external_handoff_started"
+          && request.resource.data.createdAt is timestamp;
+        allow update, delete: if false;
+      }
+    }
+
+    match /volunteerGroups/{groupId}/civicComplaintActivity/{activityId} {
+      // Group-visible activity is an immutable, opt-in summary only.
+      allow read: if signedIn() && isGroupMember(groupId);
+      allow create: if signedIn()
+        && isGroupMember(groupId)
+        && request.resource.data.keys().hasOnly([
+          "issueCommunityId", "categoryName", "location", "authorityName",
+          "officialPortalUrl", "sourceUrl", "status", "createdAt"
+        ])
+        && request.resource.data.issueCommunityId is string
+        && request.resource.data.categoryName is string
+        && request.resource.data.categoryName.size() <= 80
+        && request.resource.data.location is string
+        && request.resource.data.location.size() <= 240
+        && request.resource.data.authorityName is string
+        && request.resource.data.officialPortalUrl is string
+        && request.resource.data.sourceUrl is string
+        && request.resource.data.status == "external_handoff_started"
+        && request.resource.data.createdAt is timestamp;
+      allow update, delete: if false;
     }
 
     match /communityMembers/{membershipId} {

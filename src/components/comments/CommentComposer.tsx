@@ -93,8 +93,8 @@ const CommentComposer = forwardRef<
             value={value}
             disabled={sending}
             rows={1}
-            placeholder="Write a reply..."
-            aria-label="Write a reply"
+            placeholder={replyToLabel ? "Write a reply…" : "Add a comment…"}
+            aria-label={replyToLabel ? "Write a reply" : "Add a comment"}
             onChange={(e) =>
               onChange(e.target.value)
             }
@@ -114,7 +114,7 @@ const CommentComposer = forwardRef<
 
           <button
             onClick={onSend}
-            aria-label="Send reply"
+            aria-label={replyToLabel ? "Send reply" : "Send comment"}
             disabled={
               sending ||
               !value.trim()

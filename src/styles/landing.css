@@ -117,8 +117,9 @@
   outline: none;
 }
 .hz-landing em {
-  font-family: Georgia, serif;
-  font-weight: 400;
+  font-family: inherit;
+  font-style: normal;
+  font-weight: 700;
 }
 .hz-eyebrow {
   font-family: "Geist Variable", sans-serif;
@@ -921,10 +922,11 @@
   bottom: 0;
   left: 50%;
   white-space: nowrap;
-  transform: translateX(-50%) rotate(-4deg);
-  font-family: Georgia, serif;
+  transform: translateX(-50%);
+  font-family: "Geist Variable", Inter, system-ui, sans-serif;
   font-size: 0.8rem;
-  font-style: italic;
+  font-style: normal;
+  font-weight: 600;
   background: var(--hz-surface);
   padding: 0 10px;
 }

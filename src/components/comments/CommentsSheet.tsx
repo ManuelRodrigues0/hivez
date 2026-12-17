@@ -11,7 +11,9 @@ import { useAuth } from "../../context/AuthContext";
 import {
   addPostComment,
   getActiveMentionQuery,
-  listenToPostComments,
+  loadOlderPostComments,
+  listenToLatestPostComments,
+  type CommentPageCursor,
   type CommentDoc,
 } from "@/services/comments";
 import { searchUsers, type SearchableUser } from "@/services/privacy";
@@ -29,12 +31,25 @@ interface Props {
   onClose: () => void;
 }
 
+function mergeCommentPages(current: CommentDoc[], next: CommentDoc[]) {
+  const merged = new Map(current.map(comment => [comment.id, comment]));
+  next.forEach(comment => merged.set(comment.id, comment));
+  return [...merged.values()].sort((a, b) =>
+    (a.createdAt?.toDate?.().getTime() || 0) - (b.createdAt?.toDate?.().getTime() || 0),
+  );
+}
+
 export default function CommentsSheet({ post, open, onClose }: Props) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, profile } = useAuth();
   const [comments, setComments] = useState<CommentDoc[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [olderCursor, setOlderCursor] = useState<CommentPageCursor | null>(null);
+  const initialCursorLocked = useRef(false);
+  const latestCommentIds = useRef<Set<string>>(new Set());
   const [sending, setSending] = useState(false);
   const sendLock = useRef(false);
   const [loadError, setLoadError] = useState("");
@@ -46,22 +61,65 @@ export default function CommentsSheet({ post, open, onClose }: Props) {
   >([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeTimerRef = useRef<number | null>(null);
+  const [closing, setClosing] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+
+  function requestClose() {
+    if (!open || closing) return;
+    setClosing(true);
+    closeTimerRef.current = window.setTimeout(() => {
+      dialogRef.current?.close();
+      closeTimerRef.current = null;
+    }, 150);
+  }
+
+  async function loadMoreComments() {
+    if (!olderCursor || loadingMore) return;
+    setLoadingMore(true);
+    initialCursorLocked.current = true;
+    try {
+      const page = await loadOlderPostComments(post.id, olderCursor);
+      setComments(current => mergeCommentPages(current, page.comments));
+      setOlderCursor(page.cursor);
+      setHasMore(page.hasMore);
+    } catch (error) {
+      console.error("Could not load earlier comments:", error);
+      toast.error("Could not load earlier comments. Please try again.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
     setLoading(true);
     setLoadError("");
     setComments([]);
+    setExpanded(false);
+    setHasMore(false);
+    setOlderCursor(null);
+    initialCursorLocked.current = false;
+    latestCommentIds.current = new Set();
 
-    const unsubscribe = listenToPostComments(
+    const unsubscribe = listenToLatestPostComments(
       post.id,
-      (data) => {
-        setComments(data);
+      (page) => {
+        const previousIds = latestCommentIds.current;
+        latestCommentIds.current = new Set(page.comments.map(comment => comment.id));
+        setComments(current => mergeCommentPages(
+          current.filter(comment => !previousIds.has(comment.id)),
+          page.comments,
+        ));
+        if (!initialCursorLocked.current) {
+          setOlderCursor(page.cursor);
+          setHasMore(page.hasMore);
+        }
         setLoading(false);
       },
       (error) => {
         console.error("Comments listener failed:", error);
-        setLoadError("Could not load replies. Please try again.");
+        setLoadError("Could not load comments. Please try again.");
         setLoading(false);
       },
     );
@@ -82,9 +140,18 @@ export default function CommentsSheet({ post, open, onClose }: Props) {
     if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const frame = requestAnimationFrame(() => textareaRef.current?.focus());
+    const viewport = window.visualViewport;
+    const updateViewport = () => {
+      dialog.style.setProperty("--comments-viewport-height", `${viewport?.height || window.innerHeight}px`);
+    };
+    updateViewport();
+    viewport?.addEventListener("resize", updateViewport);
+    viewport?.addEventListener("scroll", updateViewport);
     return () => {
-      cancelAnimationFrame(frame);
+      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+      viewport?.removeEventListener("resize", updateViewport);
+      viewport?.removeEventListener("scroll", updateViewport);
+      dialog.style.removeProperty("--comments-viewport-height");
       document.body.style.overflow = previous;
     };
   }, [open]);
@@ -180,14 +247,15 @@ export default function CommentsSheet({ post, open, onClose }: Props) {
   return (
     <dialog
       ref={dialogRef}
-      className="hv-replies"
-      aria-label="Replies"
-      onClose={onClose}
+      className={`hv-replies${closing ? " is-closing" : ""}${expanded ? " is-expanded" : ""}`}
+      aria-labelledby="hv-comments-title"
+      onClose={() => { setClosing(false); onClose(); }}
+      onCancel={event => { event.preventDefault(); requestClose(); }}
       onClick={(event) => {
-        if (event.target === dialogRef.current) onClose();
+        if (event.target === dialogRef.current) requestClose();
       }}
     >
-      <CommentHeader count={comments.length} onClose={onClose} />
+      <CommentHeader count={Math.max(typeof post.comments === "number" ? post.comments : 0, comments.length)} onClose={requestClose} expanded={expanded} onToggleExpand={() => setExpanded(value => !value)} />
       <div className="hv-reply-original">
         <OriginalPost post={post} />
       </div>
@@ -197,7 +265,11 @@ export default function CommentsSheet({ post, open, onClose }: Props) {
           comments={comments}
           loading={loading}
           postId={post.id}
+          hasMore={hasMore}
+          loadingMore={loadingMore}
+          onLoadMore={loadMoreComments}
           onReply={comment => { setReplyTo(comment); textareaRef.current?.focus(); }}
+          onDelete={commentId => setComments(current => current.filter(comment => comment.id !== commentId))}
         />
         }
       </div>

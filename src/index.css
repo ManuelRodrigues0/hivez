@@ -12,8 +12,11 @@ body,
   min-height: 100%;
   margin: 0;
   padding: 0;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: "Geist Variable", Inter, system-ui, sans-serif;
 }
+
+/* Emphasis remains semantic; Hivez headings use weight/color, not italics. */
+em { font-style: normal; }
 
 html.dark,
 .dark body,

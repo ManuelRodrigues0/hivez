@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import CommentCard from "./CommentCard";
 import HivezLoader from "../common/HivezLoader";
@@ -13,6 +13,10 @@ interface Props {
 
   /** Called when the user presses Reply on a comment. */
   onReply?: (comment: CommentDoc) => void;
+  onDelete?: (commentId: string) => void;
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
 }
 
 /**
@@ -25,7 +29,12 @@ export default function CommentList({
   loading,
   postId,
   onReply,
+  onDelete,
+  hasMore = false,
+  loadingMore = false,
+  onLoadMore,
 }: Props) {
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const childrenByParent = useMemo(() => {
     const validIds = new Set(comments.map((comment) => comment.id));
     const map = new Map<string, CommentDoc[]>();
@@ -52,11 +61,11 @@ export default function CommentList({
     return (
       <div className="flex flex-1 items-center justify-center text-center text-zinc-500 dark:text-zinc-400">
         <div>
-          <p className="text-lg font-semibold text-zinc-900 dark:text-white">
-            No replies yet
+          <p className="text-base font-semibold text-zinc-900 dark:text-white">
+            No comments yet
           </p>
-          <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
-            Be the first to reply.
+          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+            Add a useful detail or question to start the conversation.
           </p>
         </div>
       </div>
@@ -73,16 +82,28 @@ export default function CommentList({
           depth={Math.min(depth, 6)}
           replyCount={replies.length}
           onReply={onReply}
+          onDelete={onDelete}
+          repliesExpanded={expanded.has(comment.id)}
+          onToggleReplies={() => setExpanded(current => {
+            const next = new Set(current);
+            if (next.has(comment.id)) next.delete(comment.id);
+            else next.add(comment.id);
+            return next;
+          })}
         />
-        {replies.map((reply) => renderNode(reply, depth + 1))}
+        {expanded.has(comment.id) && replies.map((reply) => renderNode(reply, depth + 1))}
       </div>
     );
   }
 
   return (
-    <div className="flex-1 overflow-y-auto px-5">
+    <div className="hv-comment-list min-h-0 flex-1 overflow-y-auto px-3 sm:px-4">
+      {hasMore && (
+        <button type="button" className="hv-comment-page-load" onClick={onLoadMore} disabled={loadingMore}>
+          {loadingMore ? "Loading earlier comments…" : "Load earlier comments"}
+        </button>
+      )}
       {rootComments.map((comment) => renderNode(comment, 0))}
-      <div className="h-24" />
     </div>
   );
 }

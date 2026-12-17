@@ -32,7 +32,7 @@
 .hv-app .dispatch-eyebrow { display: block; color: var(--hivez-accent); font-size: 10px; font-weight: 650; letter-spacing: .13em; line-height: 1.6; }
 .hv-app .dispatch-page-title { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; width: min(1240px, 100%); margin: auto; padding: 45px 42px 34px; }
 .hv-app .dispatch-page-title h1 { font-size: clamp(32px, 4vw, 55px); line-height: 1.1; margin: 10px 0 0; font-weight: 550; letter-spacing: -.055em; }
-.hv-app :is(.dispatch-page-title, .dispatch-entry-intro, .dispatch-choice, .dispatch-sidebar-heading, .dispatch-summary-placeholder) em { font-family: var(--dispatch-serif, Georgia, serif); color: var(--hivez-accent); font-weight: 400; }
+.hv-app :is(.dispatch-page-title, .dispatch-entry-intro, .dispatch-choice, .dispatch-sidebar-heading, .dispatch-summary-placeholder) em { font-family: inherit; font-style: normal; color: var(--hivez-accent); font-weight: 650; }
 .hv-app .dispatch-draft-status { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; color: var(--hivez-muted); white-space: nowrap; padding-bottom: 4px; }
 .hv-app .dispatch-draft-status i { width: 5px; height: 5px; border-radius: 50%; background: var(--hivez-accent); }
 .hv-app .dispatch-workspace { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: clamp(28px, 4vw, 60px); width: min(1240px, 100%); margin: 0 auto; padding: 0 42px 64px; align-items: start; }
@@ -180,7 +180,7 @@
 .hv-app .dispatch-create-dialog::backdrop { background: #080d0aa3; backdrop-filter: blur(5px); }
 .hv-app .dispatch-dialog-intro { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding: 30px 34px; }
 .hv-app .dispatch-dialog-intro h2 { font-size: clamp(30px, 4vw, 40px); font-weight: 500; margin-top: 8px; line-height: 1.05; }
-.hv-app .dispatch-dialog-intro h2 em { font-family: Georgia, serif; font-weight: 400; color: var(--hivez-accent); }
+.hv-app .dispatch-dialog-intro h2 em { font-family: inherit; font-style: normal; font-weight: 650; color: var(--hivez-accent); }
 .hv-app .dispatch-choices.is-compact { border-bottom: 0; }
 .hv-app .dispatch-choices.is-compact .dispatch-choice { padding: 25px 32px; min-height: 310px; }
 .hv-app .dispatch-choices.is-compact h2 { font-size: 32px; }

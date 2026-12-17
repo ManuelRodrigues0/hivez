@@ -62,7 +62,7 @@ function WorkspacePreview() {
           <div className="edition-preview-post">
             <span className="edition-preview-avatar" />
             <div>
-              <b>A little good goes a long way.</b>
+              <b>Preview appearance options for Hivez.</b>
               <span>Small acts. Shared possibilities.</span>
             </div>
           </div>

@@ -2,6 +2,7 @@ import { Check, RotateCcw, X, ChevronDown, Zap, Grid3x3, Timer, Monitor, Layers 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import HivezLoader from "@/components/common/HivezLoader";
+import ContextualHelp from "@/components/common/ContextualHelp";
 
 export default function Camera() {
   const navigate = useNavigate();
@@ -386,7 +387,8 @@ export default function Camera() {
             )}
           </div>
 
-          <div className="relative">
+          <div className="relative flex items-center">
+            <ContextualHelp topic="report" className="hv-camera-help" />
             <button 
               onClick={() => setMenuOpen(!menuOpen)} 
               aria-label="Camera options"

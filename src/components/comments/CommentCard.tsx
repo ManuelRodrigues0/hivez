@@ -1,5 +1,5 @@
 import { Copy, Flag, Heart, MessageCircle, MoreHorizontal, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -20,8 +20,11 @@ interface Props {
   postId: string;
   depth?: number;
   replyCount?: number;
+  repliesExpanded?: boolean;
+  onToggleReplies?: () => void;
   /** Invoked when the user presses Reply on this comment. */
   onReply?: (comment: CommentDoc) => void;
+  onDelete?: (commentId: string) => void;
 }
 
 function timeAgo(timestamp?: TimestampLike | null) {
@@ -44,7 +47,7 @@ function timeAgo(timestamp?: TimestampLike | null) {
   return `${years}y`;
 }
 
-export default function CommentCard({ comment, postId, depth = 0, replyCount = 0, onReply }: Props) {
+export default function CommentCard({ comment, postId, depth = 0, replyCount = 0, onReply, onDelete, repliesExpanded = false, onToggleReplies }: Props) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [liked, setLiked] = useState(false);
@@ -52,6 +55,7 @@ export default function CommentCard({ comment, postId, depth = 0, replyCount = 0
   const [likeBusy, setLikeBusy] = useState(false);
   const [showActions, setShowActions] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
+  const optionsButtonRef = useRef<HTMLButtonElement>(null);
   // Live commenter profile falls back to the snapshot stored on the comment.
   const author = useLiveProfile(comment.uid, comment) as CommentDoc;
   const mentionMap = useMemo(
@@ -87,7 +91,11 @@ export default function CommentCard({ comment, postId, depth = 0, replyCount = 0
   }
 
   async function report() {
-    if (!user || actionBusy) return;
+    if (!user) {
+      navigate("/login", { state: { from: window.location.pathname } });
+      return;
+    }
+    if (actionBusy) return;
     setActionBusy(true);
     try {
       await reportComment({ postId, commentId: comment.id, reporterId: user.uid });
@@ -102,6 +110,7 @@ export default function CommentCard({ comment, postId, depth = 0, replyCount = 0
     setActionBusy(true);
     try {
       await deleteComment(postId, comment.id);
+      onDelete?.(comment.id);
       setShowActions(false);
       toast.success("Comment deleted");
     } catch { toast.error("Could not delete this comment."); }
@@ -136,32 +145,23 @@ export default function CommentCard({ comment, postId, depth = 0, replyCount = 0
           className="absolute bottom-3 left-2 top-0 w-px bg-zinc-200 dark:bg-zinc-800"
         />
       )}
-      <article className="group relative flex gap-2.5 rounded-2xl px-4 py-3 transition hover:bg-zinc-100 dark:hover:bg-zinc-900/50">
-        <img
-          src={
-            author.photoURL ||
-            "https://ui-avatars.com/api/?name=Hivez&background=27272a&color=fff"
-          }
-          alt={author.username}
-          className="mt-1 h-8 w-8 flex-shrink-0 rounded-full object-cover"
-          onClick={() => navigate(`/profile?uid=${comment.uid}`)}
-        />
+      <article className="hv-comment-card group relative flex gap-2.5 rounded-xl px-3 py-3 transition hover:bg-zinc-100 dark:hover:bg-zinc-900/50" aria-label={`Comment by ${author.displayName || author.username}`}>
+        <button type="button" className="hv-comment-avatar" aria-label={`Open @${author.username || "user"} profile`} onClick={() => navigate(`/profile?uid=${comment.uid}`)}>
+          <img src={author.photoURL || "https://ui-avatars.com/api/?name=Hivez&background=27272a&color=fff"} alt="" className="mt-0.5 h-9 w-9 flex-shrink-0 rounded-full object-cover" loading="lazy" />
+        </button>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span
-              className="text-sm font-semibold text-zinc-900 dark:text-white hover:underline cursor-pointer"
-              onClick={() => navigate(`/profile?uid=${comment.uid}`)}
-            >
+            <button type="button" className="hv-comment-author truncate text-left text-sm font-semibold text-zinc-900 dark:text-white hover:underline" onClick={() => navigate(`/profile?uid=${comment.uid}`)}>
               {author.displayName}
-            </span>
-            <span className="text-xs text-zinc-500 dark:text-zinc-400">
+            </button>
+            <span className="hv-comment-username truncate text-xs text-zinc-500 dark:text-zinc-400">
               @{author.username}
             </span>
             <span className="text-xs text-zinc-400 dark:text-zinc-600">·</span>
-            <span className="text-xs text-zinc-500 dark:text-zinc-400">
+            <time dateTime={comment.createdAt?.toDate?.().toISOString()} className="shrink-0 text-xs text-zinc-500 dark:text-zinc-400">
               {timeAgo(comment.createdAt)}
-            </span>
+            </time>
           </div>
 
           <p className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-5 text-zinc-900 dark:text-zinc-100">
@@ -170,6 +170,7 @@ export default function CommentCard({ comment, postId, depth = 0, replyCount = 0
 
           <div className="mt-1.5 flex items-center gap-4">
             <button
+              type="button"
               onClick={handleLike}
               aria-label={liked ? "Unlike comment" : "Like comment"}
               aria-pressed={liked}
@@ -187,7 +188,8 @@ export default function CommentCard({ comment, postId, depth = 0, replyCount = 0
               )}
             </button>
             <button
-              onClick={() => onReply?.(comment)}
+              type="button"
+              onClick={() => user ? onReply?.(comment) : navigate("/login", { state: { from: window.location.pathname } })}
               aria-label={`Reply to @${author.username || "this comment"}`}
               className="flex items-center gap-1 rounded-full p-1 transition hover:bg-zinc-100 dark:hover:bg-zinc-800"
             >
@@ -198,11 +200,24 @@ export default function CommentCard({ comment, postId, depth = 0, replyCount = 0
                 </span>
               )}
             </button>
+            {replyCount > 0 && (
+              <button
+                type="button"
+                onClick={onToggleReplies}
+                aria-expanded={repliesExpanded}
+                className="hv-comment-thread-toggle rounded-md px-1 py-1 text-[11px] font-semibold text-[#3d654c] hover:underline dark:text-[#f2c14e]"
+              >
+                {repliesExpanded ? "Hide replies" : `View ${replyCount} ${replyCount === 1 ? "reply" : "replies"}`}
+              </button>
+            )}
             <div className="relative">
               <button
+                type="button"
+                ref={optionsButtonRef}
                 onClick={() => setShowActions(!showActions)}
                 aria-label="Comment options"
                 aria-expanded={showActions}
+                aria-haspopup="menu"
                 className="rounded-full p-1 transition hover:bg-zinc-100 dark:hover:bg-zinc-800"
               >
                 <MoreHorizontal size={14} className="text-zinc-500 dark:text-zinc-400" />
@@ -213,18 +228,18 @@ export default function CommentCard({ comment, postId, depth = 0, replyCount = 0
                     className="fixed inset-0 z-40"
                     onClick={() => setShowActions(false)}
                   />
-                  <div className="app-popover-menu absolute bottom-full right-0 z-50 mb-1 w-36 rounded-xl border border-zinc-200 bg-white py-1 shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
-                    <button onClick={copyText} className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                  <div role="menu" className="app-popover-menu absolute bottom-full right-0 z-50 mb-1 w-40 rounded-xl border border-zinc-200 bg-white py-1 shadow-xl dark:border-zinc-800 dark:bg-zinc-900" onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setShowActions(false); requestAnimationFrame(() => optionsButtonRef.current?.focus()); } }}>
+                    <button role="menuitem" onClick={copyText} className="flex min-h-10 w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800">
                       <Copy size={12} />
                       Copy text
                     </button>
                     {user?.uid === comment.uid && (
-                      <button onClick={remove} className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-red-600 dark:text-red-400 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                      <button role="menuitem" onClick={remove} className="flex min-h-10 w-full items-center gap-2 px-3 py-2 text-left text-xs text-red-600 dark:text-red-400 hover:bg-zinc-100 dark:hover:bg-zinc-800">
                         <Trash2 size={12} />
                         Delete
                       </button>
                     )}
-                    <button onClick={report} className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-red-600 dark:text-red-400 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                    <button role="menuitem" onClick={report} className="flex min-h-10 w-full items-center gap-2 px-3 py-2 text-left text-xs text-red-600 dark:text-red-400 hover:bg-zinc-100 dark:hover:bg-zinc-800">
                       <Flag size={12} />
                       Report
                     </button>

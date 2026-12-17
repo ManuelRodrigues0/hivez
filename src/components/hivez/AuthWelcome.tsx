@@ -76,7 +76,7 @@ export function AuthWelcome() {
       </div>
       <div className="ha-story-shade" />
       <div className="ha-story-content">
-        <p className="ha-story-overline">Good things happen together.</p>
+        <p className="ha-story-overline">YOUR HIVEZ COMMUNITY</p>
         <div
           className="ha-story-copy"
           key={selected}

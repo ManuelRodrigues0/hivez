@@ -663,7 +663,7 @@ function CreateWorkspace() {
     return (
       <main className="hv-dispatch dispatch-report">
         <ComposerHeader label="A LOCAL REPORT / ONE STEP TOWARD CHANGE" onBack={goBack} />
-        <div className="dispatch-page-title"><div><p className="dispatch-eyebrow">THE LOCAL DISPATCH / PHOTO REPORT</p><h1>Notice it. Share it. <em>Change it.</em></h1></div><span className="dispatch-draft-status"><i /> Unpublished</span></div>
+        <div className="dispatch-page-title"><div><p className="dispatch-eyebrow">CREATE / ISSUE REPORT</p><h1>Create a local issue report</h1></div><span className="dispatch-draft-status"><i /> Unpublished</span></div>
         <nav className="dispatch-progress" aria-label="Report progress"><ol>
           {reportSteps.map((step, index) => <li key={step} className={step === reportStep ? "is-current" : stepOrder(step) < stepOrder(reportStep) ? "is-complete" : ""}>
             <button type="button" aria-current={step === reportStep ? "step" : undefined} disabled={stepOrder(step) > stepOrder(reportStep) || posting || verificationBusy} onClick={() => { setReportError(""); setReportStep(step); }}><span>{stepOrder(step) < stepOrder(reportStep) ? <Check size={13} /> : String(index + 1).padStart(2, "0")}</span>{stepLabel(step)}</button>
@@ -694,7 +694,7 @@ function CreateWorkspace() {
               <h2 tabIndex={-1} className="dispatch-stage-title">{currentCategory.mediaTitle}</h2>
               <p className="mt-2 text-sm text-muted-foreground">{currentCategory.mediaHelp}</p>
 
-              {!reportFile && <div className="dispatch-evidence-empty"><ImagePlus size={35} strokeWidth={1.1} /><strong>Every picture gives us a starting point.</strong><span>Choose a clear photo or video. Keep the useful details in view.</span></div>}
+              {!reportFile && <div className="dispatch-evidence-empty"><ImagePlus size={35} strokeWidth={1.1} /><strong>Add evidence for your report</strong><span>Choose a clear photo or video that shows the issue and its surroundings.</span></div>}
 
               <div className="dispatch-evidence-actions">
                 {currentCategory.cameraAllowed && <ReportAction disabled={verificationBusy || evidenceBusy} onClick={() => cameraInputRef.current?.click()} icon={Camera} label={currentCategory.cameraLabel || "Open Camera"} />}
@@ -814,7 +814,7 @@ function CreateWorkspace() {
 
           {reportStep === "details" && currentCategory && (
             <section>
-              <h2 tabIndex={-1} className="dispatch-stage-title">Give the picture a little context.</h2><p className="dispatch-stage-copy">The story behind it helps your neighbours know how to help.</p>
+              <h2 tabIndex={-1} className="dispatch-stage-title">Describe the issue</h2><p className="dispatch-stage-copy">Add details and a location so neighbours can understand what needs attention.</p>
               <div className="mt-5 space-y-4">
                 <div>
                   <label htmlFor="report-description" className="mb-2 block text-sm font-semibold">Tell us what you noticed.</label>
@@ -996,8 +996,8 @@ function CreateWorkspace() {
           <aside className="dispatch-sidebar dispatch-report-sidebar">
             <span className="dispatch-eyebrow">YOUR REPORT, TAKING SHAPE</span>
             <div className="dispatch-report-summary">
-              {reportFile ? <div className="dispatch-summary-image">{reportFile.type.startsWith("video") ? <video src={reportPreviewUrl} muted playsInline preload="metadata" /> : <img src={reportPreviewUrl} alt="Your report evidence" />}<span>{reportFile.type.startsWith("video") ? "VIDEO EVIDENCE" : "PHOTO EVIDENCE"}</span></div> : <div className="dispatch-summary-placeholder"><Camera size={27} strokeWidth={1.2} /><p>A small observation.<br /><em>A starting point.</em></p></div>}
-              <div className="dispatch-summary-copy"><span className="dispatch-hive-label">{currentCategory?.title || "FIND YOUR HIVE"}</span><p>{reportDescription || "The things you notice can become the things we change together."}</p>{location && <span className="dispatch-preview-place"><MapPin size={14} />{location}</span>}</div>
+              {reportFile ? <div className="dispatch-summary-image">{reportFile.type.startsWith("video") ? <video src={reportPreviewUrl} muted playsInline preload="metadata" /> : <img src={reportPreviewUrl} alt="Your report evidence" />}<span>{reportFile.type.startsWith("video") ? "VIDEO EVIDENCE" : "PHOTO EVIDENCE"}</span></div> : <div className="dispatch-summary-placeholder"><Camera size={27} strokeWidth={1.2} /><p>Add a photo or video<br />to preview evidence.</p></div>}
+              <div className="dispatch-summary-copy"><span className="dispatch-hive-label">{currentCategory?.title || "SELECT A CATEGORY"}</span><p>{reportDescription || "Add a short description to preview your report."}</p>{location && <span className="dispatch-preview-place"><MapPin size={14} />{location}</span>}</div>
             </div>
             <DispatchChecklist items={[
               { label: currentCategory ? currentCategory.title : "Find the people who care", complete: Boolean(currentCategory) },
